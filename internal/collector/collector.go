@@ -57,6 +57,7 @@ type Snapshot struct {
 type Collector struct {
 	modules []registered
 	started atomic.Bool
+	calls   sync.WaitGroup
 	mu      sync.RWMutex
 	latest  Snapshot
 }

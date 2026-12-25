@@ -25,7 +25,7 @@ func (c *Collector) Once(ctx context.Context) (Snapshot, error) {
 	var workers sync.WaitGroup
 	for _, module := range c.modules {
 		workers.Go(func() {
-			r, _ := module.sample(ctx)
+			r, _ := c.sample(ctx, module)
 			c.update(module, r.values, r.at)
 		})
 	}
@@ -51,7 +51,7 @@ func (c *Collector) Run(ctx context.Context, emit func(Snapshot) error) error {
 	}()
 	updates := make(chan reading)
 	for _, module := range c.modules {
-		workers.Go(func() { module.poll(ctx, updates) })
+		workers.Go(func() { c.poll(ctx, module, updates) })
 	}
 	for {
 		select {
@@ -71,11 +71,18 @@ func (c *Collector) Run(ctx context.Context, emit func(Snapshot) error) error {
 	}
 }
 
-func (m registered) poll(ctx context.Context, updates chan<- reading) {
+// Wait waits for outstanding Source.Collect calls, including timed-out calls.
+// Call it only after Once or Run returns and all pollers have stopped.
+// A source that ignores cancellation can block Wait indefinitely.
+func (c *Collector) Wait() {
+	c.calls.Wait()
+}
+
+func (c *Collector) poll(ctx context.Context, m registered, updates chan<- reading) {
 	ticker := time.NewTicker(m.Interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
-		r, pending := m.sample(ctx)
+		r, pending := c.sample(ctx, m)
 		select {
 		case updates <- r:
 		case <-ctx.Done():
@@ -100,17 +107,17 @@ func (m registered) poll(ctx context.Context, updates chan<- reading) {
 }
 
 // The buffered channel lets a late source finish even after shutdown.
-func (m registered) sample(ctx context.Context) (reading, <-chan map[string]float64) {
+func (c *Collector) sample(ctx context.Context, m registered) (reading, <-chan map[string]float64) {
 	attempt, cancel := context.WithTimeout(ctx, m.Timeout)
 	defer cancel()
 	done := make(chan map[string]float64, 1)
-	go func() {
+	c.calls.Go(func() {
 		values, err := m.Source.Collect(attempt)
 		if err != nil {
 			values = nil
 		}
 		done <- maps.Clone(values)
-	}()
+	})
 	select {
 	case values := <-done:
 		now := time.Now()

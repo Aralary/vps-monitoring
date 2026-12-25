@@ -38,6 +38,47 @@ func checkReading(t *testing.T, m collector.Metric, want float64) {
 	}
 }
 
+func TestWaitForOutstandingCalls(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		once bool
+		stop time.Duration
+	}{
+		{"Once timeout", true, time.Second},
+		{"Run cancellation", false, time.Second / 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				slow := func(id string, delay time.Duration) collector.Module {
+					return scheduled(id, time.Second, func() (float64, error) {
+						time.Sleep(delay) // Deliberately finish after cancellation.
+						return 42, nil
+					})
+				}
+				c, err := collector.New(slow("a", 2*time.Second), slow("b", 3*time.Second))
+				if err != nil {
+					t.Fatal(err)
+				}
+				start := time.Now()
+				if tt.once {
+					_, err = c.Once(t.Context())
+				} else {
+					ctx, cancel := context.WithTimeout(t.Context(), tt.stop)
+					defer cancel()
+					err = c.Run(ctx, nil)
+				}
+				if elapsed := time.Since(start); err != nil || elapsed != tt.stop {
+					t.Fatalf("returned after %v with %v, want %v and nil", elapsed, err, tt.stop)
+				}
+				c.Wait()
+				if elapsed := time.Since(start); elapsed != 3*time.Second {
+					t.Fatalf("Wait returned after %v, want 3s", elapsed)
+				}
+			})
+		})
+	}
+}
+
 func TestRunIndependentIntervals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
