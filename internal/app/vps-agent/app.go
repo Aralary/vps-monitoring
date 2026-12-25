@@ -1,5 +1,5 @@
-// Package app assembles the VPS agent and controls its collection modes.
-package app
+// Package vpsagent assembles the VPS agent and controls its collection modes.
+package vpsagent
 
 import (
 	"context"

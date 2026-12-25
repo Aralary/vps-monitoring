@@ -1,4 +1,4 @@
-package app_test
+package vpsagent_test
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Aralary/vps-monitoring/internal/app"
+	"github.com/Aralary/vps-monitoring/internal/app/vps-agent"
 )
 
 func TestSnapshots(t *testing.T) {
@@ -28,7 +28,7 @@ func TestSnapshots(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), 2500*time.Millisecond)
 				defer cancel()
 				var out, diag bytes.Buffer
-				if code := app.Run(ctx, tt.args, &out, &diag); code != 0 || diag.Len() != 0 {
+				if code := vpsagent.Run(ctx, tt.args, &out, &diag); code != 0 || diag.Len() != 0 {
 					t.Fatalf("exit %d, stderr %q", code, diag.String())
 				}
 				if tt.want == 1 && ctx.Err() != nil {
@@ -68,7 +68,7 @@ func checkSnapshot(t *testing.T, line string) {
 
 func TestHelp(t *testing.T) {
 	var out, diag bytes.Buffer
-	if code := app.Run(t.Context(), []string{"-help"}, &out, &diag); code != 0 || diag.Len() != 0 {
+	if code := vpsagent.Run(t.Context(), []string{"-help"}, &out, &diag); code != 0 || diag.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, diag.String())
 	}
 	for _, option := range []string{"-once", "-interval", "-timeout"} {
@@ -81,7 +81,7 @@ func TestHelp(t *testing.T) {
 func TestInvalidArguments(t *testing.T) {
 	for _, arg := range []string{"-interval=0", "-timeout=-1s", "-timeout=private", "-private", "private"} {
 		var out, diag bytes.Buffer
-		code := app.Run(t.Context(), []string{"-once", arg}, &out, &diag)
+		code := vpsagent.Run(t.Context(), []string{"-once", arg}, &out, &diag)
 		if code != 2 || out.Len() != 0 || diag.Len() == 0 || strings.Contains(diag.String(), "private") {
 			t.Errorf("argument %q: exit %d, stdout %q, stderr %q", arg, code, out.String(), diag.String())
 		}
@@ -93,7 +93,7 @@ func TestCanceledBeforeStart(t *testing.T) {
 	cancel()
 	for _, args := range [][]string{{"-once"}, nil} {
 		var out, diag bytes.Buffer
-		code := app.Run(ctx, args, &out, &diag)
+		code := vpsagent.Run(ctx, args, &out, &diag)
 		if code != 0 || out.Len() != 0 || diag.Len() != 0 {
 			t.Errorf("args %v: exit %d, stdout %q, stderr %q", args, code, out.String(), diag.String())
 		}
@@ -112,7 +112,7 @@ func TestOutputFailure(t *testing.T) {
 	for _, args := range [][]string{{"-once"}, nil} {
 		for _, err := range []error{errors.New("private output path"), context.Canceled} {
 			var diag bytes.Buffer
-			code := app.Run(ctx, args, failedWriter{err}, &diag)
+			code := vpsagent.Run(ctx, args, failedWriter{err}, &diag)
 			if code != 1 || diag.Len() == 0 || strings.Contains(diag.String(), "private") {
 				t.Errorf("args %v, write error %v: exit %d, stderr %q", args, err, code, diag.String())
 			}
