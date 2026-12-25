@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title description">
+  <title id="title">Концепция мониторинга VPS для Windows</title>
+  <desc id="description">Над панелью задач расположена сводка двух вымышленных серверов. Открыта карточка Альфы и список из трёх активных аккаунтов.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0.9" y2="1">
+      <stop stop-color="#152842"/><stop offset=".48" stop-color="#29536b"/><stop offset="1" stop-color="#8597c4"/>
+    </linearGradient>
+    <linearGradient id="wave" x2=".95" y2=".24">
+      <stop stop-color="#184462"/><stop offset=".58" stop-color="#43859a"/><stop offset="1" stop-color="#a1d1cb"/>
+    </linearGradient>
+    <linearGradient id="dune" x2=".65" y2="1">
+      <stop stop-color="#839aca"/><stop offset=".5" stop-color="#474d86"/><stop offset="1" stop-color="#242b52"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".55" y2="1">
+      <stop stop-color="#1b2b3c"/><stop offset="1" stop-color="#111b2b"/>
+    </linearGradient>
+    <linearGradient id="cpu" x2="0" y2="1">
+      <stop stop-color="#60e9ce" stop-opacity=".34"/><stop offset="1" stop-color="#60e9ce" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ram" x2="0" y2="1">
+      <stop stop-color="#afacff" stop-opacity=".32"/><stop offset="1" stop-color="#afacff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="14" stdDeviation="19" flood-color="#081529" flood-opacity=".35"/>
+    </filter>
+    <style>
+      text { font-family: "Segoe UI", "DejaVu Sans", sans-serif; font-size: 18px; fill: #f3f6ff; font-variant-numeric: tabular-nums }
+      .title { font-size: 25px; font-weight: 600 }
+      .number { font-size: 34px; font-weight: 600 }
+      .small { font-size: 16px; fill: #b7c8db }
+      .subtle { font-size: 15px; fill: #a7bdd3 }
+      .mint { fill: #73ebd2 }
+      .lilac { fill: #c3bbff }
+      .bar { font-size: 17px }
+      .line { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2 }
+      .rule { stroke: #334459 }
+    </style>
+  </defs>
+
+  <!-- Desktop wallpaper -->
+  <path fill="url(#sky)" d="M0 0H1200V680H0Z"/>
+  <path fill="url(#wave)" d="M0 338C269 94 528 464 854 188Q1062 14 1200 64V628H0Z"/>
+  <path fill="#213f61" opacity=".38" d="M0 406C396 391 483 540 864 248Q1055 90 1200 110V640H0Z"/>
+  <path fill="url(#dune)" d="M0 218C314 257 409 637 820 402C957 323 1055 303 1200 385V642H0Z"/>
+  <path fill="#242c52" opacity=".53" d="M0 282C361 325 345 764 944 452Q1104 372 1200 442V620H0Z"/>
+
+  <!-- Pinned desktop card -->
+  <g transform="translate(132 52)">
+    <rect width="502" height="462" rx="26" fill="url(#glass)" stroke="#486078" filter="url(#shadow)"/>
+    <rect x="28" y="26" width="48" height="48" rx="15" fill="#20454c"/>
+    <path d="M39 50h6l5-11 6 22 5-11h5" class="line" stroke="#73ebd2" stroke-width="3"/>
+    <text class="title" x="92" y="46">Альфа</text>
+    <path d="m187 37 5 5 5-5" class="line" stroke="#adc4d7"/>
+    <circle cx="97" cy="67" r="4" fill="#73ebd2"/>
+    <text class="small mint" x="109" y="73">На связи</text>
+    <text class="small" x="208" y="73">14:32:08</text>
+    <g class="line" stroke="#b8cbdf">
+      <path d="m402 40 14 14m-12-12-9 6-5 1 17 17 1-5 6-9m-15 6-8 8"/>
+      <path d="m451 44 14 14m0-14-14 14"/>
+    </g>
+    <path d="M28 98H474M251 118V245M28 265H474M251 290V342" class="rule"/>
+
+    <text class="small" x="30" y="132">CPU</text>
+    <text class="number" x="28" y="177">24 %</text>
+    <text class="subtle" x="222" y="174" text-anchor="end">5 мин</text>
+    <path fill="url(#cpu)" d="M30 228 43 225 55 228 66 217 76 221 87 209 96 213 109 193 122 223 134 219 147 224 162 212 174 222 190 205 201 213 213 220 222 216V246H30Z"/>
+    <path class="line" stroke="#73ebd2" d="M30 228 43 225 55 228 66 217 76 221 87 209 96 213 109 193 122 223 134 219 147 224 162 212 174 222 190 205 201 213 213 220 222 216"/>
+    <circle cx="222" cy="216" r="4" fill="#73ebd2"/>
+    <text class="small" x="278" y="132">RAM</text>
+    <text class="number" x="276" y="177">58 %</text>
+    <text class="subtle" x="473" y="174" text-anchor="end">2,3 / 4 ГиБ</text>
+    <path fill="url(#ram)" d="M278 218 297 218 308 215 318 216 329 212 347 214 357 209 373 210 386 212 397 206 410 207 421 204 437 208 451 206 472 208V246H278Z"/>
+    <path class="line" stroke="#bcb1ff" d="M278 218 297 218 308 215 318 216 329 212 347 214 357 209 373 210 386 212 397 206 410 207 421 204 437 208 451 206 472 208"/>
+    <circle cx="472" cy="208" r="4" fill="#bcb1ff"/>
+
+    <path class="line" stroke="#73ebd2" d="M36 284v17m-6-6 6 6 6-6"/>
+    <text class="small" x="55" y="300">Приём</text>
+    <text class="title" x="28" y="337">18,4 <tspan class="small">Мбит/с</tspan></text>
+    <path class="line" stroke="#c3bbff" d="M286 301v-17m-6 6 6-6 6 6"/>
+    <text class="small" x="303" y="300">Передача</text>
+    <text class="title" x="276" y="337">6,1 <tspan class="small">Мбит/с</tspan></text>
+    <rect x="24" y="367" width="454" height="70" rx="15" fill="#24374a"/>
+    <text x="44" y="408">Xray</text>
+    <text class="small" x="116" y="408">35 TCP</text>
+    <rect x="258" y="380" width="206" height="44" rx="12" fill="#284c55"/>
+    <text x="278" y="408" class="mint">3 онлайн</text>
+    <path class="line" stroke="#73ebd2" d="m435 396 6 6-6 6"/>
+  </g>
+
+  <!-- Explicitly opened details. All aliases are synthetic. -->
+  <g transform="translate(662 125)">
+    <rect width="402" height="368" rx="23" fill="url(#glass)" stroke="#536b81" filter="url(#shadow)"/>
+    <text class="title" x="28" y="48">Кто онлайн</text>
+    <text class="small" x="29" y="77">Альфа  ·  14:32:04</text>
+    <path d="m352 35 14 14m0-14-14 14" class="line" stroke="#b8cbdf"/>
+    <path d="M28 100H374M89 169H374M89 238H374M28 307H374" class="rule"/>
+    <circle cx="50" cy="135" r="21" fill="#21484d"/>
+    <text x="50" y="141" text-anchor="middle" class="mint">К</text>
+    <text x="90" y="141">Клён</text>
+    <circle cx="357" cy="135" r="5" fill="#73ebd2"/>
+    <circle cx="50" cy="204" r="21" fill="#3a3759"/>
+    <text x="50" y="210" text-anchor="middle" class="lilac">Л</text>
+    <text x="90" y="210">Луна</text>
+    <circle cx="357" cy="204" r="5" fill="#73ebd2"/>
+    <circle cx="50" cy="273" r="21" fill="#293d5c"/>
+    <text x="50" y="279" text-anchor="middle" fill="#a2caff">М</text>
+    <text x="90" y="279">Маяк</text>
+    <circle cx="357" cy="273" r="5" fill="#73ebd2"/>
+    <text class="small" x="29" y="343">Аккаунтов онлайн</text>
+    <text x="364" y="343" text-anchor="end">3</text>
+  </g>
+
+  <!-- Application desktop toolbar and system taskbar -->
+  <path fill="#111c2c" d="M0 566H1200V622H0Z"/>
+  <path d="M0 566H1200M0 622H1200" stroke="#485a70"/>
+  <path d="M0 566H585" stroke="#73ebd2" stroke-width="3"/>
+  <path d="M585 580V608M1125 580V608" class="rule"/>
+  <circle cx="42" cy="594" r="5" fill="#73ebd2"/>
+  <text class="bar" x="59" y="600" font-weight="600">Альфа</text>
+  <text class="bar mint" x="161" y="600">CPU 24 %</text>
+  <text class="bar lilac" x="290" y="600">RAM 58 %</text>
+  <text class="bar" x="434" y="600">3 онлайн</text>
+  <circle cx="623" cy="594" r="5" fill="#73ebd2"/>
+  <text class="bar" x="640" y="600" font-weight="600">Бета</text>
+  <text class="bar mint" x="726" y="600">CPU 8 %</text>
+  <text class="bar lilac" x="843" y="600">RAM 41 %</text>
+  <text class="bar" x="980" y="600">2 онлайн</text>
+  <path class="line" stroke="#afc7dc" d="m1153 591 7 7 7-7"/>
+  <path fill="#222b40" d="M0 623H1200V680H0Z"/>
+  <g transform="translate(525 651)" class="line" stroke="#ced9f3">
+    <rect x="-11" y="-10" width="22" height="20" rx="4"/>
+    <path d="M-11-3H11M-3-3V10"/>
+    <circle cx="48" cy="-2" r="8"/><path d="m54 4 7 7"/>
+    <path stroke="#f1c777" d="M91-8h8l4 4h11V9H91Z"/>
+    <path d="m146-6 6 6-6 6m11 0h8M464 3l6-6 6 6"/>
+    <path stroke="#73ebd2" d="M498 0h5l4-9 5 18 5-9h5"/>
+    <path d="M541-4q9-9 18 0m-15 5q6-6 12 0m-9 5q3-3 6 0"/>
+  </g>
+  <text class="bar" x="1168" y="657" text-anchor="end">14:32</text>
+</svg>
