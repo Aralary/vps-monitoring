@@ -3,6 +3,7 @@ package collector_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -112,10 +113,9 @@ func TestRunPreservesLastSuccessAndRecoversToZero(t *testing.T) {
 func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
-		calls := 0
+		var calls atomic.Int32
 		slow := scheduled("slow", 2*time.Second, func() (float64, error) {
-			calls++
-			if calls == 1 {
+			if calls.Add(1) == 1 {
 				time.Sleep(5 * time.Second) // Deliberately ignore cancellation across two ticks.
 				return 42, nil
 			}
@@ -145,8 +145,8 @@ func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 		}()
 		time.Sleep(4 * time.Second)
 		synctest.Wait()
-		if !timeoutPublished || calls != 1 {
-			t.Errorf("timeout published = %t, slow calls = %d, want true and 1", timeoutPublished, calls)
+		if got := calls.Load(); !timeoutPublished || got != 1 {
+			t.Errorf("timeout published = %t, slow calls = %d, want true and 1", timeoutPublished, got)
 		}
 		metrics := c.Snapshot().ExtraMetrics
 		if metrics[0].Value != nil || metrics[0].SampledAt != nil {
