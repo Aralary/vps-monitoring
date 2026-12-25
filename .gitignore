@@ -34,3 +34,11 @@ diagnostics/
 *.log
 *.sqlite*
 *.db
+
+# Local Go build output
+/.cache/
+/bin/
+/vps-agent
+/vps-agent.exe
+*.test
+*.test.exe
