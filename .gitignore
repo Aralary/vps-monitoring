@@ -1,0 +1,36 @@
+# Local deployment settings, user mappings and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+*.private.*
+*.secret.*
+config.json
+servers.json
+accounts.json
+aliases.json
+credentials.json
+secrets.json
+*.token
+private/
+secrets/
+credentials/
+.ssh/
+*.pem
+*.key
+*.pfx
+*.p12
+*.ppk
+*.jks
+*.keystore
+id_rsa
+id_ecdsa
+id_ed25519
+id_dsa
+
+# Local diagnostics and runtime data
+diagnostics/
+*.log
+*.sqlite*
+*.db
