@@ -84,19 +84,23 @@ class Configuration(val servers: List<Server> = emptyList(), val demo: Boolean =
     }
 
     companion object {
+        internal fun parseServer(row: JSONObject, id: String): Server {
+            val cert = if (row.has("certificate_der")) {
+                row.getString("certificate_der").also { require(it.isNotEmpty()) }
+            } else ""
+            val labels = if (row.has("local_xray_names")) {
+                requireNotNull(XrayNames.parse(row.getString("local_xray_names")))
+            } else XrayNames.empty
+            return Server(id, row.getString("name"), row.getString("url"), row.getString("token"),
+                cert, labels)
+        }
+
         fun fromStored(text: String): Configuration {
             val json = JSONObject(text)
             val array = json.getJSONArray("servers")
             val servers = List(array.length()) {
                 val row = array.getJSONObject(it)
-                val cert = if (row.has("certificate_der")) {
-                    row.getString("certificate_der").also { require(it.isNotEmpty()) }
-                } else ""
-                val labels = if (row.has("local_xray_names")) {
-                    requireNotNull(XrayNames.parse(row.getString("local_xray_names")))
-                } else XrayNames.empty
-                Server(row.getString("id"), row.getString("name"), row.getString("url"), row.getString("token"),
-                    cert, labels)
+                parseServer(row, row.getString("id"))
             }
             return Configuration(servers, json.getBoolean("demo")).also { require(it.problem() == null) }
         }

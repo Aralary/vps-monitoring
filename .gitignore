@@ -20,6 +20,8 @@ xray-*.dat
 credentials.json
 secrets.json
 *.token
+*.vps
+*.vps-code
 private/
 secrets/
 credentials/
