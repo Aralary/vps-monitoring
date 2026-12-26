@@ -11,7 +11,7 @@ trap 'rm -rf -- "$work"' EXIT
 version=v0.0.0-20261210021432-8278c22f72ca
 export GOWORK=off GOBIN="$work/bin"
 export PATH="$GOBIN:$PATH"
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
 mkdir -p "$libs" "$GOBIN" "$work/src"
 cp -R "$root/go.mod" "$root/internal" "$root/mobile" "$work/src/"
 if [[ -f "$root/go.sum" ]]; then cp "$root/go.sum" "$work/src/"; fi

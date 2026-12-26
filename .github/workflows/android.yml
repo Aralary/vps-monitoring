@@ -29,7 +29,7 @@ permissions:
 jobs:
   android:
     name: android
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,7 +45,12 @@ jobs:
           java-version: '17'
       - name: Prepare Android SDK and Gradle
         run: |
-          sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ||
+                ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ||
+                ! -d "$ANDROID_HOME/ndk/27.3.13750724" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+              "platforms;android-36" "build-tools;35.0.0" "ndk;27.3.13750724"
+          fi
           cd "$RUNNER_TEMP"
           curl --fail --location --silent --show-error --retry 3 \
             https://services.gradle.org/distributions/gradle-8.11.1-bin.zip -o gradle.zip
