@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 using VpsMonitor;
 
 internal static class Program
@@ -19,7 +22,7 @@ internal static class Program
         CheckMetrics(app, card);
         CheckOnline(card);
         CheckNames();
-        Console.WriteLine("OK  WPF rows, width, private list refresh and name isolation");
+        Console.WriteLine("OK  WPF rows, width, panel spacing, private list refresh and name isolation");
     }
 
     private static void Require(bool ok, string description)
@@ -52,6 +55,7 @@ internal static class Program
         button.Measure(available);
         var width = button.DesiredSize.Width;
         Refresh(100);
+        button.UpdateLayout();
         button.Measure(available);
         Require(item == bar.Items.Children[0] && item.Child == button, "Panel button replaced");
         Require(width > 0 && width == button.DesiredSize.Width, "Panel width changed");
@@ -60,11 +64,82 @@ internal static class Program
         app.Settings.Order(server.Id).Add("disk");
         Refresh(50);
         Require(pin.Content as string == "✓" && item.Child == button, "Pin state");
+        button.UpdateLayout();
+        button.Measure(available);
+        var pinnedWidth = button.DesiredSize.Width;
+        CheckPanelLayout(app, server, bar, button, pinnedWidth);
+        Require(width == button.DesiredSize.Width, "Unpin did not restore original width");
         Refresh(10, remove: true);
         Require(card.Rows.Children.Count == 0, "Metric not removed");
         server.Fail("offline");
         bar.Update(null);
         Require(item.Child == button && bar.Items.Children[0] == item, "Reconnect replaced button");
+    }
+
+    private static IEnumerable<TextBlock> Labels(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is UIElement element && (element.Visibility != Visibility.Visible || element.Opacity == 0))
+                continue;
+            if (child is TextBlock text)
+            {
+                if (!string.IsNullOrWhiteSpace(text.Text) && text.Text != "●") yield return text;
+            }
+            else
+                foreach (var label in Labels(child)) yield return label;
+        }
+    }
+
+    private static void CheckPanelLayout(App app, Server server, BarWindow bar, Button button, double pinnedWidth)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = new Snapshot(now, 3, new Memory(56, 56, 100), null, new Xray(4, 2, now),
+            [new("disk", "Диск", "%", 86.2, "bar", now), new("uptime", "Время", "с", 42, "number", now)]);
+        server.Accept(new Update(server.Id, "Тест", "ok", snapshot), now);
+        var pins = app.Settings.Order(server.Id);
+        const string disk = "Диск 86,2 %", uptime = "Время 42 с";
+        void Check(params string[] extra)
+        {
+            bar.Update(null);
+            Require(((Border)bar.Items.Children[0]).Child == button, "Pin action replaced server button");
+            button.UpdateLayout();
+            button.Measure(new Size(double.PositiveInfinity, 40));
+            button.Arrange(new Rect(button.DesiredSize));
+            button.UpdateLayout();
+            var cells = Labels(button).Select(text => (Text: text,
+                Bounds: text.TransformToAncestor(button).TransformBounds(new Rect(text.RenderSize))))
+                .OrderBy(cell => cell.Bounds.Left).ToArray();
+            string[] expected = ["Тест", "CPU 3 %", "RAM 56 %", "2 онлайн", .. extra];
+            Require(cells.Select(cell => cell.Text.Text).SequenceEqual(expected), "Panel labels or pin order");
+            var gaps = cells.Zip(cells.Skip(1), (left, right) => right.Bounds.Left - left.Bounds.Right).ToArray();
+            Require(gaps.Min() >= 12 && gaps.Max() <= 29 && gaps.Max() - gaps.Min() <= 1.5,
+                "Unequal or excessive panel gaps in DIP: " + string.Join(", ", gaps));
+            Require(Math.Abs(button.ActualWidth - cells[^1].Bounds.Right - button.Padding.Right) <= 1.5,
+                "Unnecessary space after last metric");
+            foreach (var (text, bounds) in cells)
+            {
+                Require(bounds.Width > 0 && bounds.Height > 0 && bounds.Right <= button.ActualWidth + 1,
+                    "Panel label outside button");
+                if (text.Text != disk) continue;
+                var natural = new TextBlock { Text = disk, FontFamily = text.FontFamily, FontSize = text.FontSize,
+                    FontWeight = text.FontWeight, FontStyle = text.FontStyle, FontStretch = text.FontStretch };
+                natural.Measure(new Size(double.PositiveInfinity, 40));
+                Require(Math.Abs(bounds.Width - natural.DesiredSize.Width) <= 1.5, "Disk column reserves empty space");
+            }
+        }
+
+        Check(disk);
+        Require(button.DesiredSize.Width == pinnedWidth, "Panel width changed between whole and fractional disk values");
+        pins.Add("uptime");
+        Check(disk, uptime);
+        pins.Reverse();
+        Check(uptime, disk);
+        pins.Remove("disk");
+        Check(uptime);
+        pins.Clear();
+        Check();
     }
 
     private static void CheckOnline(Window owner)

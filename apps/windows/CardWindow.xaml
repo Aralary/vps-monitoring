@@ -87,9 +87,11 @@
           <Border Margin="0,13,0,0" Background="#1B304C" CornerRadius="13" Padding="14,9,10,9">
             <DockPanel>
               <TextBlock Text="Xray" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,20,0"/>
-              <TextBlock x:Name="Tcp" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="Tcp" Style="{StaticResource Hint}" VerticalAlignment="Center"
+                         ToolTip="Установленные TCP-соединения на портах Xray.&#x0a;Один аккаунт может открыть несколько соединений."/>
               <Button x:Name="Online" Background="#1B454F" Foreground="{StaticResource Mint}" Padding="15,8"
-                      HorizontalAlignment="Right" MinWidth="155" ToolTip="Кто онлайн" Click="OpenOnline"/>
+                      HorizontalAlignment="Right" MinWidth="155" Click="OpenOnline"
+                      ToolTip="Кто онлайн в Xray.&#x0a;Каждый активный аккаунт учитывается один раз."/>
             </DockPanel>
           </Border>
           <StackPanel x:Name="Rows" Margin="0,5,0,0"/>
