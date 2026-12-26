@@ -38,5 +38,7 @@ jobs:
         run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/vps-agent ./cmd/vps-agent
       - name: Check Linux snapshots and network fallback
         run: python3 .github/scripts/check_metrics.py
+      - name: Check local TCP connections and synthetic Xray accounts
+        run: python3 .github/scripts/check_xray.py
       - name: Check shutdown signals and closed or blocked output pipes
         run: python3 .github/scripts/check_shutdown.py
