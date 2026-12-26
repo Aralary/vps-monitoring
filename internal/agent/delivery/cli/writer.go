@@ -11,8 +11,56 @@ import (
 )
 
 type snapshotJSON struct {
-	SampledAt    time.Time    `json:"sampled_at"`
+	SampledAt time.Time `json:"sampled_at"`
+	*systemJSON
 	ExtraMetrics []metricJSON `json:"extra_metrics"`
+}
+
+// Embedding a nil *systemJSON omits the entire group on platforms without
+// system collection. A configured group always includes all three fields.
+type systemJSON struct {
+	CPUPercent *float64     `json:"cpu_percent"`
+	Memory     *memoryJSON  `json:"memory"`
+	Network    *networkJSON `json:"network"`
+}
+
+type memoryJSON struct {
+	UsedBytes   uint64  `json:"used_bytes"`
+	TotalBytes  uint64  `json:"total_bytes"`
+	UsedPercent float64 `json:"used_percent"`
+}
+
+type networkJSON struct {
+	Interface     *string  `json:"interface"`
+	State         *string  `json:"state"`
+	RXBytesPerSec *float64 `json:"rx_bytes_per_sec"`
+	TXBytesPerSec *float64 `json:"tx_bytes_per_sec"`
+}
+
+func systemFields(s *domain.System) *systemJSON {
+	if s == nil {
+		return nil
+	}
+	fields := &systemJSON{CPUPercent: s.CPUPercent}
+	if m := s.Memory; m != nil {
+		fields.Memory = &memoryJSON{
+			UsedBytes: m.UsedBytes, TotalBytes: m.TotalBytes, UsedPercent: m.UsedPercent(),
+		}
+	}
+	if n := s.Network; n != nil {
+		fields.Network = &networkJSON{
+			Interface: nullableString(n.Interface), State: nullableString(n.State),
+			RXBytesPerSec: n.RXBytesPerSec, TXBytesPerSec: n.TXBytesPerSec,
+		}
+	}
+	return fields
+}
+
+func nullableString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 type metricJSON struct {
@@ -34,7 +82,7 @@ func NewWriter(out io.Writer) *Writer {
 
 // Write emits one complete snapshot, preserving missing readings as JSON null.
 func (w *Writer) Write(s domain.Snapshot) error {
-	line := snapshotJSON{SampledAt: s.SampledAt}
+	line := snapshotJSON{SampledAt: s.SampledAt, systemJSON: systemFields(s.System)}
 	if s.Metrics != nil {
 		line.ExtraMetrics = make([]metricJSON, len(s.Metrics))
 	}

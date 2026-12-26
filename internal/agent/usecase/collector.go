@@ -2,8 +2,10 @@
 package usecase
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -18,7 +20,7 @@ type Module struct {
 }
 
 type Collector struct {
-	modules []registered
+	groups  []group
 	started atomic.Bool
 	calls   sync.WaitGroup
 	mu      sync.RWMutex
@@ -27,10 +29,20 @@ type Collector struct {
 
 var errAlreadyStarted = errors.New("collector already started")
 
-// Each module owns a contiguous range in the snapshot, in registration order.
-type registered struct {
-	Module
-	start, end int
+// A group publishes one snapshot after all its probes finish or time out.
+type group struct {
+	interval time.Duration
+	probes   []*probe
+}
+
+// An update owns its result until it is applied to the cache under the write lock.
+type update func(*domain.Snapshot, time.Time)
+
+type probe struct {
+	timeout time.Duration
+	read    func(context.Context) update
+	missing update
+	pending <-chan update
 }
 
 // New registers a fixed set of modules and validates it before starting any work.
@@ -39,6 +51,18 @@ func New(modules ...Module) (*Collector, error) {
 		return nil, errors.New("at least one module is required")
 	}
 	c := &Collector{}
+	probes, err := c.register(modules)
+	if err != nil {
+		return nil, err
+	}
+	for i, p := range probes {
+		c.groups = append(c.groups, group{interval: modules[i].Interval, probes: []*probe{p}})
+	}
+	return c, nil
+}
+
+func (c *Collector) register(modules []Module) ([]*probe, error) {
+	probes := make([]*probe, 0, len(modules))
 	seen := make(map[string]bool)
 	for i, m := range modules {
 		if m.Source == nil || m.Interval <= 0 || m.Timeout <= 0 {
@@ -59,9 +83,31 @@ func New(modules ...Module) (*Collector, error) {
 			seen[d.ID] = true
 			c.latest.Metrics = append(c.latest.Metrics, domain.Metric{Descriptor: d})
 		}
-		c.modules = append(c.modules, registered{m, start, len(c.latest.Metrics)})
+		probes = append(probes, metricProbe(m, start, len(c.latest.Metrics)))
 	}
-	return c, nil
+	return probes, nil
+}
+
+// Each module owns a contiguous range of descriptors in registration order.
+func metricProbe(m Module, start, end int) *probe {
+	apply := func(values map[string]float64) update {
+		return func(s *domain.Snapshot, at time.Time) {
+			for i := start; i < end; i++ {
+				s.Metrics[i].Update(values, at)
+			}
+		}
+	}
+	return &probe{
+		timeout: m.Timeout,
+		missing: apply(nil),
+		read: func(ctx context.Context) update {
+			values, err := m.Source.Collect(ctx)
+			if err != nil {
+				return nil
+			}
+			return apply(maps.Clone(values))
+		},
+	}
 }
 
 // Snapshot returns an independent copy that callers may retain or modify.
@@ -71,14 +117,13 @@ func (c *Collector) Snapshot() domain.Snapshot {
 	return c.latest.Clone()
 }
 
-func (c *Collector) update(m registered, values map[string]float64, at time.Time) {
+func (c *Collector) publish(readings []reading) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	// Independent modules can publish in a different order than they finish.
-	if at.After(c.latest.SampledAt) {
-		c.latest.SampledAt = at
-	}
-	for i := m.start; i < m.end; i++ {
-		c.latest.Metrics[i].Update(values, at)
+	for _, r := range readings {
+		if r.at.After(c.latest.SampledAt) {
+			c.latest.SampledAt = r.at
+		}
+		r.apply(&c.latest, r.at)
 	}
 }

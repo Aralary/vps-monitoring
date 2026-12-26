@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -55,6 +56,9 @@ func TestSnapshots(t *testing.T) {
 func checkSnapshot(t *testing.T, line string) {
 	t.Helper()
 	var snapshot struct {
+		CPU     json.RawMessage `json:"cpu_percent"`
+		Memory  json.RawMessage `json:"memory"`
+		Network json.RawMessage `json:"network"`
 		Metrics []struct {
 			ID        string     `json:"id"`
 			Value     *float64   `json:"value"`
@@ -64,12 +68,17 @@ func checkSnapshot(t *testing.T, line string) {
 	if err := json.Unmarshal([]byte(line), &snapshot); err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Metrics) != 1 {
-		t.Fatalf("expected one uptime metric in %s", line)
+	if runtime.GOOS == "linux" {
+		if len(snapshot.Metrics) != 2 || snapshot.Metrics[1].ID != "disk.root.used_percent" ||
+			snapshot.CPU == nil || snapshot.Memory == nil || snapshot.Network == nil {
+			t.Fatal("expected system fields, uptime and root disk usage")
+		}
+	} else if len(snapshot.Metrics) != 1 || snapshot.CPU != nil || snapshot.Memory != nil || snapshot.Network != nil {
+		t.Fatal("expected portable uptime only")
 	}
 	m := snapshot.Metrics[0]
 	if m.ID != "agent.uptime_seconds" || m.Value == nil || *m.Value < 0 || m.SampledAt == nil {
-		t.Fatalf("unexpected metric in %s", line)
+		t.Fatal("missing or invalid uptime")
 	}
 }
 
