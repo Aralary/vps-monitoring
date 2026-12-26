@@ -52,65 +52,108 @@ public partial class CardWindow : Window
         Tcp.Text = Display.Number(m?.Xray?.EstablishedTcp, "TCP");
         Online.Content = Display.Number(m?.Xray?.OnlineAccounts) + " онлайн     ›";
         Online.IsEnabled = m?.Xray?.OnlineAccounts != null && m.Xray.AccountsSampledAt != null;
-        Rows.Children.Clear();
-        if (server != null)
-            foreach (var metric in server.Extra)
-                Rows.Children.Add(MetricRow(server, metric));
+        if (server == null)
+        {
+            if (Rows.Children.Count > 0) Rows.Children.Clear();
+            return;
+        }
+        PanelRows.Refresh(Rows, server.Extra, metric => metric.Id,
+            id => new MetricRow(this, id), (row, metric) => row.Update(server, metric));
     }
 
-    private DockPanel MetricRow(Server server, Metric m)
+    private sealed class MetricRow : DockPanel
     {
-        var order = app.Settings.Order(server.Id);
-        var pinned = order.Contains(m.Id);
-        var row = new DockPanel { Margin = new Thickness(0, 5, 0, 0),
-            ToolTip = $"{m.Label}  ·  {Display.Time(m.SampledAt)}" };
-        var pin = new Button
+        private readonly CardWindow card;
+        private readonly string id;
+        private readonly Button pin = new()
         {
-            Content = pinned ? "✓" : "+", FontSize = 17, Padding = new Thickness(6, 1, 6, 2),
-            ToolTip = "Настроить показ на нижней панели", Foreground = Color(pinned ? "Mint" : "Muted")
+            Width = 30, FontSize = 17, Padding = new Thickness(6, 1, 6, 2), ToolTip = "Настроить показ на нижней панели"
         };
-        AutomationProperties.SetName(pin, $"Настроить на панели — {m.Label}");
-        pin.Click += (_, _) =>
+        private readonly TextBlock label = new() { VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis };
+        private readonly TextBlock value = new() { VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 8, 0), TextAlignment = TextAlignment.Right,
+            TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140 };
+        private string serverId = "";
+        private Grid? track;
+        private Chart? graph;
+
+        public MetricRow(CardWindow card, string id)
         {
+            this.card = card;
+            this.id = id;
+            Margin = new Thickness(0, 5, 0, 0);
+            pin.Click += OpenMenu;
+            SetDock(pin, Dock.Right);
+            SetDock(value, Dock.Right);
+            label.Foreground = card.Color("Muted");
+            Children.Add(pin);
+            Children.Add(value);
+            Children.Add(label);
+        }
+
+        public void Update(Server server, Metric metric)
+        {
+            serverId = server.Id;
+            bool pinned = card.app.Settings.Order(serverId).Contains(id);
+            pin.Content = pinned ? "✓" : "+";
+            pin.Foreground = card.Color(pinned ? "Mint" : "Muted");
+            ToolTip = $"{metric.Label}  ·  {Display.Time(metric.SampledAt)}";
+            if (label.Text != metric.Label)
+            {
+                label.Text = metric.Label;
+                AutomationProperties.SetName(pin, $"Настроить на панели — {metric.Label}");
+            }
+            value.Text = Display.Number(metric.Value, metric.Unit);
+            bool percent = metric.View == "bar" && metric.Unit == "%";
+            bool sparkline = server.Charts.TryGetValue(id, out var history);
+            value.MinWidth = percent ? 62 : sparkline ? 100 : 0;
+            if (percent && track == null)
+            {
+                track = new Grid { Background = card.Color("Rule"), Height = 6, Width = 85 };
+                track.Children.Add(new Border { Background = card.Color("Mint"), HorizontalAlignment = HorizontalAlignment.Left });
+                SetDock(track, Dock.Right);
+                Children.Insert(2, track);
+            }
+            if (track != null)
+            {
+                track.Visibility = !percent ? Visibility.Collapsed :
+                    metric.Value is >= 0 and <= 100 ? Visibility.Visible : Visibility.Hidden;
+                if (track.Visibility == Visibility.Visible)
+                    ((Border)track.Children[0]).Width = track.Width * metric.Value.GetValueOrDefault() / 100;
+            }
+            if (sparkline && graph == null)
+            {
+                graph = new Chart { Stroke = (SolidColorBrush)card.Color("Mint"), Height = 26, Width = 85 };
+                SetDock(graph, Dock.Right);
+                Children.Insert(2, graph);
+            }
+            if (graph != null)
+            {
+                graph.Visibility = sparkline ? Visibility.Visible : Visibility.Collapsed;
+                graph.Update(history);
+            }
+        }
+
+        private void OpenMenu(object sender, RoutedEventArgs e)
+        {
+            var order = card.app.Settings.Order(serverId);
+            bool pinned = order.Contains(id);
             var menu = MenuAt(pin);
             AddAction(menu, pinned ? "Убрать с панели" : "На нижнюю панель", () =>
             {
-                if (!order.Remove(m.Id)) order.Add(m.Id);
-                app.Repaint();
+                if (!order.Remove(id)) order.Add(id);
+                card.app.Repaint();
             });
-            if (pinned && order.IndexOf(m.Id) > 0)
+            if (pinned && order.IndexOf(id) > 0)
                 AddAction(menu, "Переместить в начало", () =>
                 {
-                    order.Remove(m.Id);
-                    order.Insert(0, m.Id);
-                    app.Repaint();
+                    order.Remove(id);
+                    order.Insert(0, id);
+                    card.app.Repaint();
                 });
             menu.IsOpen = true;
-        };
-        DockPanel.SetDock(pin, Dock.Right);
-        row.Children.Add(pin);
-        var value = new TextBlock { Text = Display.Number(m.Value, m.Unit), VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140 };
-        DockPanel.SetDock(value, Dock.Right);
-        row.Children.Add(value);
-        if (m.View == "bar" && m.Unit == "%" && m.Value is >= 0 and <= 100)
-        {
-            var track = new Grid { Background = Color("Rule"), Height = 6, Width = 85 };
-            track.Children.Add(new Border { Background = Color("Mint"), HorizontalAlignment = HorizontalAlignment.Left,
-                Width = track.Width * (m.Value.Value / 100) });
-            DockPanel.SetDock(track, Dock.Right);
-            row.Children.Add(track);
         }
-        else if (server.Charts.TryGetValue(m.Id, out var history))
-        {
-            var graph = new Chart { Stroke = (SolidColorBrush)Color("Mint"), Height = 26, Width = 85 };
-            graph.Update(history);
-            DockPanel.SetDock(graph, Dock.Right);
-            row.Children.Add(graph);
-        }
-        row.Children.Add(new TextBlock { Text = m.Label, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Color("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
-        return row;
     }
 
     private static ContextMenu MenuAt(Button button) =>

@@ -170,7 +170,7 @@ public partial class App : Application
         Selected ??= server;
         if (Selected == server && online != null)
             UpdateOnline();
-        Repaint();
+        Repaint(refreshCard: server == Selected);
     }
 
     private void CheckFreshness()
@@ -182,7 +182,7 @@ public partial class App : Application
             if (s.Current != null && now - s.LastSuccess > TimeSpan.FromSeconds(TrayOnly ? 45 : 15))
             {
                 s.Fail("stale");
-                if (Selected == s) CloseOnline();
+                if (Selected == s) InvalidateOnline("stale");
             }
         }
         // Even if no line arrives, advance the five-minute chart viewport.
@@ -190,7 +190,7 @@ public partial class App : Application
             Repaint();
     }
 
-    internal void Repaint()
+    internal void Repaint(bool refreshCard = true)
     {
         string? hint = error;
         if (hint == null && Selected is { Current: null } s)
@@ -207,8 +207,8 @@ public partial class App : Application
             if (s.LastSuccess != null) hint += " Последний ответ в " + Display.Time(s.LastSuccess) + ".";
         }
         var taskbar = TaskbarMetrics.For(Settings.ShowTaskbarMetrics ? Selected : null, IsDemo);
-        card.Title = taskbar.Title;
-        if (card.IsVisible) card.Update(Selected, hint);
+        if (card.Title != taskbar.Title) card.Title = taskbar.Title;
+        if (refreshCard && card.IsVisible) card.Update(Selected, hint);
         if (bar.IsVisible) bar.Update(error);
         tray.Update(error, taskbar.CpuBadge);
     }
@@ -278,8 +278,8 @@ public partial class App : Application
     internal void OpenOnline()
     {
         if (online != null) { online.Activate(); return; }
-        if (Selected?.Current?.Xray?.OnlineAccounts == null) return;
-        online = new OnlineWindow(card);
+        if (Selected?.Current?.Xray?.OnlineAccounts is not { } count) return;
+        online = new OnlineWindow(card, Selected.Name, count);
         online.Closed += (_, _) =>
         {
             lookup?.Cancel();
@@ -293,14 +293,23 @@ public partial class App : Application
 
     internal void CloseOnline() => online?.Close();
 
+    private void InvalidateOnline(string status)
+    {
+        lookup?.Cancel();
+        lookup = null;
+        requestedSample = null;
+        online?.Clear(Display.Status(status));
+    }
+
     private async void UpdateOnline()
     {
         if (online == null || Selected == null || session == null) return;
-        var client = session.Client;
+        var window = online;
+        var current = session;
         var server = Selected;
         if (server.Current?.Xray is not { AccountsSampledAt: { } sample, OnlineAccounts: { } count })
         {
-            CloseOnline();
+            InvalidateOnline(server.Status == "ok" ? "unavailable" : server.Status);
             return;
         }
         if (sample == requestedSample) return;
@@ -308,16 +317,18 @@ public partial class App : Application
         lookup?.Cancel();
         using var request = new CancellationTokenSource();
         lookup = request;
-        online.Clear(server.Name, "Запрашиваем список…");
+        // Keep a fresh list visible during the request. A confirmed zero must
+        // immediately remove previous names, even on a slow connection.
+        window.BeginRefresh(count);
         OnlineReply? reply = null;
-        try { reply = await client.OnlineAsync(server.Id, request.Token); }
+        try { reply = await current.Client.OnlineAsync(server.Id, request.Token); }
         catch (Exception e) when (Client.IsClientError(e)) { }
-        if (request.IsCancellationRequested || online == null || Selected != server) return;
+        if (request.IsCancellationRequested || online != window || Selected != server || session != current) return;
         lookup = null;
         if (reply?.Online is { } accounts && reply.Matches(revision, sample, count, DateTimeOffset.UtcNow))
-            online.Render(server.Name, accounts);
+            window.Render(accounts, AccountNames.Resolve(current, server.Id, revision, accounts.Aliases));
         else
-            online.Clear(server.Name, Display.Status(reply?.Online != null ? "stale" : reply?.Status ?? "offline"));
+            window.Clear(Display.Status(reply?.Online != null ? "stale" : reply?.Status ?? "offline"));
     }
 
     private void ScreensChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() =>

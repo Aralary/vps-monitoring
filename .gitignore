@@ -16,6 +16,7 @@ servers.json
 ssh.json
 accounts.json
 aliases.json
+xray-*.dat
 credentials.json
 secrets.json
 *.token

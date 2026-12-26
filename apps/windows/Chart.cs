@@ -9,22 +9,29 @@ public sealed class Chart : FrameworkElement
 {
     public bool Percentage { get; set; }
     public SolidColorBrush Stroke { get; set; } = Brushes.White;
-    private History? history;
+    private Sample[] samples = [];
+    private DateTimeOffset viewport;
 
     internal void Update(History? data)
     {
-        history = data;
+        var now = DateTimeOffset.UtcNow;
+        data?.Trim(now);
+        if (data == null || data.Samples.Count == 0)
+        {
+            if (samples.Length == 0) return;
+            samples = [];
+        }
+        else if (samples.Length != data.Samples.Count || !data.Samples.SequenceEqual(samples))
+            samples = data.Samples.ToArray();
+        else if (now >= viewport && now - viewport < TimeSpan.FromSeconds(5))
+            return; // A sibling VPS or the pin menu refreshed the card.
+        viewport = now;
         InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext dc)
     {
-        if (history == null || ActualHeight < 8 || ActualWidth < 8)
-            return;
-        var now = DateTimeOffset.UtcNow;
-        history.Trim(now);
-        var samples = history.Samples.ToArray();
-        if (samples.Length == 0)
+        if (samples.Length == 0 || ActualHeight < 8 || ActualWidth < 8)
             return;
 
         var low = Percentage ? 0 : Math.Min(0, samples.Min(s => s.Value));
@@ -40,7 +47,8 @@ public sealed class Chart : FrameworkElement
         Point Position(Sample s)
         {
             double fraction = scale == 0 ? 0 : Math.Clamp((s.Value - low) / scale, 0, 1);
-            return new Point(3 + (ActualWidth - 6) * (1 - (now - s.Received) / History.Span),
+            double age = Math.Clamp((viewport - s.Received) / History.Span, 0, 1);
+            return new Point(3 + (ActualWidth - 6) * (1 - age),
                 baseline - fraction * (ActualHeight - 6));
         }
 
@@ -53,7 +61,8 @@ public sealed class Chart : FrameworkElement
             int next = start + 1;
             using (var path = geometry.Open())
             {
-                path.BeginFigure(new Point(point.X, baseline), true, true);
+                // Fill closes implicitly. An explicit close strokes the baseline.
+                path.BeginFigure(new Point(point.X, baseline), true, false);
                 path.LineTo(point, false, false);
                 while (next < samples.Length && !samples[next].IsStart)
                 {

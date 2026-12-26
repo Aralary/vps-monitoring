@@ -58,6 +58,8 @@ jobs:
         run: >-
           dotnet run --project apps/windows/tests/Checks.csproj -c Release
           -- --client (Resolve-Path .\apps\windows\obj\vps-client.exe).Path
+      - name: Verify WPF updates and local account name isolation
+        run: dotnet run --project apps/windows/tests/ui/VpsMonitor.VisualChecks.csproj -c Release
       - name: Run the single-file build without a companion executable
         run: |
           $files = @(Get-ChildItem -LiteralPath bin/windows -Force)

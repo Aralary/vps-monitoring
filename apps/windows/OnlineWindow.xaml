@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Кто онлайн" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
     Background="Transparent" Foreground="#F4F7FF" FontFamily="Segoe UI" FontSize="16"
-    Width="340" SizeToContent="Height" MaxHeight="430" ShowInTaskbar="False"
+    Width="390" MaxHeight="430" ShowInTaskbar="False"
     WindowStartupLocation="CenterOwner" UseLayoutRounding="True">
   <Border Style="{StaticResource Panel}">
     <DockPanel>
@@ -23,8 +23,12 @@
           <TextBlock x:Name="Total" HorizontalAlignment="Right" FontWeight="SemiBold"/>
         </DockPanel>
       </StackPanel>
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel x:Name="List"/>
+      <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="14"/>
+          <StackPanel x:Name="List"/>
+          <TextBlock x:Name="Unlabeled" Margin="0,8,0,5" Visibility="Collapsed"/>
+        </StackPanel>
       </ScrollViewer>
     </DockPanel>
   </Border>
