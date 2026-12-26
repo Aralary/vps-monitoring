@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DrawingImage x:Key="MonitorLogo">
+    <DrawingImage.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing>
+          <GeometryDrawing.Geometry>
+            <RectangleGeometry Rect="1,1,126,126" RadiusX="32" RadiusY="32"/>
+          </GeometryDrawing.Geometry>
+          <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+              <GradientStop Offset="0" Color="#1C5962"/>
+              <GradientStop Offset="0.5" Color="#12364B"/>
+              <GradientStop Offset="1" Color="#0B1934"/>
+            </LinearGradientBrush>
+          </GeometryDrawing.Brush>
+          <GeometryDrawing.Pen>
+            <Pen Thickness="2">
+              <Pen.Brush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.5,1">
+                  <GradientStop Offset="0" Color="#418986"/>
+                  <GradientStop Offset="1" Color="#19374B"/>
+                </LinearGradientBrush>
+              </Pen.Brush>
+            </Pen>
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Geometry="M18,65 H38 L52,30 L73,98 L87,60 H106">
+          <GeometryDrawing.Pen>
+            <Pen Brush="#74F5D6" Thickness="10" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/>
+          </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#74F5D6">
+          <GeometryDrawing.Geometry>
+            <EllipseGeometry Center="106,60" RadiusX="10" RadiusY="10"/>
+          </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+      </DrawingGroup>
+    </DrawingImage.Drawing>
+  </DrawingImage>
+</ResourceDictionary>

@@ -5,8 +5,9 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/pulse"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/MonitorTheme"
         android:usesCleartextTraffic="false">
         <activity

@@ -85,7 +85,7 @@ internal static class Program
                 continue;
             if (child is TextBlock text)
             {
-                if (!string.IsNullOrWhiteSpace(text.Text) && text.Text != "●") yield return text;
+                if (!string.IsNullOrWhiteSpace(text.Text)) yield return text;
             }
             else
                 foreach (var label in Labels(child)) yield return label;
@@ -95,23 +95,27 @@ internal static class Program
     private static void CheckPanelLayout(App app, Server server, BarWindow bar, Button button, double pinnedWidth)
     {
         var now = DateTimeOffset.UtcNow;
-        var snapshot = new Snapshot(now, 3, new Memory(56, 56, 100), null, new Xray(4, 2, now),
-            [new("disk", "Диск", "%", 86.2, "bar", now), new("uptime", "Время", "с", 42, "number", now)]);
+        var snapshot = new Snapshot(now, 1, new Memory(57, 57, 100), null, new Xray(4, 4, now),
+            [new("disk", "Диск", "%", 86.3, "bar", now), new("uptime", "Время", "с", 42, "number", now)]);
         server.Accept(new Update(server.Id, "Тест", "ok", snapshot), now);
         var pins = app.Settings.Order(server.Id);
-        const string disk = "Диск 86,2 %", uptime = "Время 42 с";
+        const string disk = "Диск 86,3 %", uptime = "Время 42 с";
         void Check(params string[] extra)
         {
             bar.Update(null);
             Require(((Border)bar.Items.Children[0]).Child == button, "Pin action replaced server button");
-            button.UpdateLayout();
-            button.Measure(new Size(double.PositiveInfinity, 40));
-            button.Arrange(new Rect(button.DesiredSize));
-            button.UpdateLayout();
-            var cells = Labels(button).Select(text => (Text: text,
+            bar.Items.UpdateLayout();
+            bar.Items.Measure(new Size(double.PositiveInfinity, 40));
+            bar.Items.Arrange(new Rect(bar.Items.DesiredSize));
+            bar.Items.UpdateLayout();
+            CheckRow(button, ["Тест", "CPU 1 %", "RAM 57 %", "4 онлайн", .. extra]);
+        }
+
+        static void CheckRow(Button button, string[] expected)
+        {
+            var cells = Labels(button).Where(text => text.Text != "●").Select(text => (Text: text,
                 Bounds: text.TransformToAncestor(button).TransformBounds(new Rect(text.RenderSize))))
                 .OrderBy(cell => cell.Bounds.Left).ToArray();
-            string[] expected = ["Тест", "CPU 3 %", "RAM 56 %", "2 онлайн", .. extra];
             Require(cells.Select(cell => cell.Text.Text).SequenceEqual(expected), "Panel labels or pin order");
             var gaps = cells.Zip(cells.Skip(1), (left, right) => right.Bounds.Left - left.Bounds.Right).ToArray();
             Require(gaps.Min() >= 12 && gaps.Max() <= 29 && gaps.Max() - gaps.Min() <= 1.5,
@@ -140,6 +144,30 @@ internal static class Program
         Check(uptime);
         pins.Clear();
         Check();
+
+        var other = new Server("test2");
+        app.Servers.Add(other.Id, other);
+        other.Accept(new Update(other.Id, "Тест 2", "ok", snapshot with
+            { Memory = new Memory(33, 33, 100), Xray = new Xray(0, 0, now) }), now);
+        var otherPins = app.Settings.Order(other.Id);
+        otherPins.Clear();
+        foreach (bool onFirst in new[] { true, false })
+        {
+            (onFirst ? pins : otherPins).Add("disk");
+            Check(onFirst ? [disk] : []);
+            var second = (Button)((Border)bar.Items.Children[1]).Child;
+            string[] right = ["Тест 2", "CPU 1 %", "RAM 33 %", "0 онлайн"];
+            CheckRow(second, onFirst ? right : [.. right, disk]);
+            var last = Labels(button).Last();
+            var dot = Labels(second).First();
+            double gap = dot.TranslatePoint(new Point(), bar.Items).X -
+                last.TranslatePoint(new Point(last.ActualWidth, 0), bar.Items).X;
+            Require(Math.Abs(gap - button.Padding.Right - second.Padding.Left) <= 1.5,
+                "Unexpected space between servers");
+            pins.Clear();
+        }
+        otherPins.Clear();
+        app.Servers.Remove(other.Id);
     }
 
     private static void CheckOnline(Window owner)

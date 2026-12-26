@@ -5,15 +5,15 @@
     Background="Transparent" Foreground="#F4F7FF" FontFamily="Segoe UI" FontSize="15"
     Width="466" SizeToContent="Height" MaxHeight="600" WindowStartupLocation="CenterScreen"
     UseLayoutRounding="True" Typography.NumeralAlignment="Tabular" PreviewKeyDown="KeyPressed">
+  <Window.Resources>
+    <ResourceDictionary Source="Assets/Logo.xaml"/>
+  </Window.Resources>
   <Border Style="{StaticResource Panel}">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top">
         <DockPanel Background="Transparent" MouseLeftButtonDown="Drag" ToolTipService.ShowDuration="4500">
-          <Border Width="44" Height="44" Background="#19434B" CornerRadius="13" Margin="0,0,6,0"
-                  Cursor="SizeAll" ToolTip="Перетащить карточку">
-            <Path Stroke="{StaticResource Mint}" StrokeThickness="2.4" StrokeLineJoin="Round"
-                  HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,11 L6,11 10,1 16,21 20,11 26,11"/>
-          </Border>
+          <Image Width="44" Height="44" Margin="0,0,6,0" Source="{StaticResource MonitorLogo}"
+                 Cursor="SizeAll" ToolTip="Перетащить карточку"/>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
             <Button x:Name="Pin" Click="TogglePin" Style="{StaticResource Icon}" ToolTip="Поверх окон" AutomationProperties.Name="Поверх окон"/>
             <Button Click="Menu" Style="{StaticResource Icon}" Content="&#xE712;" ToolTip="Меню" AutomationProperties.Name="Меню"/>
