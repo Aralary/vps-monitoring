@@ -4,8 +4,8 @@
 %global debug_package %{nil}
 
 Name:           gnome-shell-extension-vps-monitoring
-Version:        1.0.0
-Release:        2%{?dist}
+Version:        1.0.1
+Release:        1%{?dist}
 Summary:        Personal VPS monitor for GNOME Shell
 License:        LicenseRef-VPS-Monitoring
 URL:            https://github.com/Aralary/vps-monitoring

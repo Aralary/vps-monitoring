@@ -115,7 +115,8 @@ internal sealed class Tray : IDisposable
         menu.Items.Add(new ToolStripMenuItem("Демонстрация", null, (_, _) => app.SwitchTo(null)) { Checked = app.IsDemo });
         menu.Items.Add("Обновить сейчас", null, (_, _) => app.Retry());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem($"VPS Monitoring · {Application.ProductVersion}") { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem($"VPS Monitoring · {App.Version}") { Enabled = false });
+        menu.Items.Add("Проверить обновления", null, (_, _) => app.CheckForUpdates());
         menu.Items.Add("Выход", null, (_, _) => app.Quit());
     }
 

@@ -1,10 +1,11 @@
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-import {readClient, resolveConfig} from './client.js';
-import {accept, PrivateList} from './model.js';
+import {readClient, readOnline, resolveConfig, runUpdate} from './client.js';
+import {accept, ClientUpdate, PrivateList} from './model.js';
 import {Dashboard} from './view.js';
 
 const monotonic = () => GLib.get_monotonic_time() / 1000;
@@ -15,11 +16,13 @@ export default class VpsMonitoring extends Extension {
         this._pins = new Map(Object.entries(this._settings.get_value('pins').deepUnpack()));
         this._servers = new Map();
         this._list = new PrivateList(monotonic);
+        this._software = new ClientUpdate(this.metadata['version-name'], GLib.get_user_cache_dir());
         this._button = new PanelMenu.Button(0.5, 'Мониторинг VPS');
         this._view = new Dashboard(this._button, {
             select: id => this._select(id),
             online: id => this._toggleList(id),
             refresh: () => this._reload(),
+            update: () => this._checkSoftware(),
             settings: () => {
                 this._list.close();
                 this._showSettings = !this._showSettings;
@@ -37,6 +40,7 @@ export default class VpsMonitoring extends Extension {
         this._sessionSignal = Main.sessionMode.connect('updated', () => {
             if (this._locked()) {
                 this._stop();
+                this._cancelUpdate();
                 this._button.menu.close();
                 this._render();
             } else if (!this._stream && !this._config) {
@@ -56,6 +60,7 @@ export default class VpsMonitoring extends Extension {
         Main.sessionMode.disconnect(this._sessionSignal);
         this._button.menu.disconnect(this._openSignal);
         this._stop();
+        this._cancelUpdate();
         this._button.destroy();
         this._servers.clear();
         this._button = this._view = this._pins = this._settings = this._list = null;
@@ -201,8 +206,45 @@ export default class VpsMonitoring extends Extension {
         if (!this._args || !this._button.menu.isOpen || this._locked())
             return;
         this._showSettings = false;
-        this._list.open(server, receive => readClient([...this._args, '-online', server.id],
-            receive, () => receive(null)), () => this._render());
+        this._list.open(server, receive => readOnline(this._args, server, receive), () => this._render());
+    }
+
+    _cancelUpdate() {
+        this._pendingUpdate?.();
+        this._pendingUpdate = null;
+        this._software.finish(null);
+    }
+
+    _checkSoftware() {
+        if (!this._showSettings || !this._button.menu.isOpen || this._locked())
+            return;
+        const args = this._software.begin();
+        if (!args)
+            return;
+        this._render();
+        const done = reply => {
+            this._pendingUpdate = null;
+            const path = this._software.finish(reply);
+            this._render();
+            if (!path || this._locked())
+                return;
+            // No shell or elevation. Keep the dnf instructions visible even if
+            // the registered package handler can't install the local RPM.
+            const uri = Gio.File.new_for_path(path).get_uri();
+            Gio.AppInfo.launch_default_for_uri_async(uri, global.create_app_launch_context(0, -1), null,
+                (_source, result) => {
+                    try {
+                        Gio.AppInfo.launch_default_for_uri_finish(result);
+                    } catch {
+                        // A minimal desktop might have no RPM handler.
+                    }
+                });
+        };
+        try {
+            this._pendingUpdate = runUpdate(args, done);
+        } catch {
+            done(null);
+        }
     }
 
     _pin(id) {
@@ -216,6 +258,6 @@ export default class VpsMonitoring extends Extension {
     _render() {
         const pins = this._pins.get(this._selected) ?? ['cpu'];
         this._view.render(this._servers, this._selected, this._expanded, pins, this._list.active,
-            this._showSettings, this._args?.[0] === '-demo', this._error);
+            this._showSettings, this._args?.[0] === '-demo', this._error, this._software);
     }
 }

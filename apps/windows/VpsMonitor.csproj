@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\VpsMonitor.ico</ApplicationIcon>
-    <InformationalVersion Condition="'$(GITHUB_RUN_NUMBER)' != ''">ci-$(GITHUB_RUN_NUMBER)</InformationalVersion>
+    <Version>1.0.1</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
     <GoClient>$(MSBuildProjectDirectory)\obj\vps-client.exe</GoClient>
   </PropertyGroup>

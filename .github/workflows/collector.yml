@@ -24,7 +24,7 @@ jobs:
           cache: false
       - name: Check formatting
         run: |
-          files=$(gofmt -l cmd internal mobile apps/android/tools/pack)
+          files=$(gofmt -l cmd internal mobile tools/release apps/android/tools/pack)
           if [ -n "$files" ]; then
             echo "$files"
             exit 1

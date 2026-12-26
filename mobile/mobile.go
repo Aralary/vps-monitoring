@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/Aralary/vps-monitoring/internal/client/app"
+	"github.com/Aralary/vps-monitoring/internal/client/update"
 	"strings"
 )
 
@@ -19,6 +20,18 @@ func Poll(config string) string {
 	if err != nil {
 		return "[]"
 	}
+	return string(data)
+}
+
+// CheckUpdate runs only when requested by the user.
+func CheckUpdate() string {
+	data, _ := json.Marshal(update.Check(context.Background()))
+	return string(data)
+}
+
+// DownloadUpdate writes a verified APK below the application's private cache.
+func DownloadUpdate(version, cacheDir string) string {
+	data, _ := json.Marshal(update.Download(context.Background(), version, cacheDir))
 	return string(data)
 }
 

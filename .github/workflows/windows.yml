@@ -81,7 +81,7 @@ jobs:
           if (-not (Test-Path -LiteralPath $compiler)) {
             $compiler = (Get-Command ISCC.exe -ErrorAction Stop).Source
           }
-          & $compiler "/DBuildVersion=ci-$env:GITHUB_RUN_NUMBER" .\apps\windows\installer.iss
+          & $compiler .\apps\windows\installer.iss
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: bin/installer/VpsMonitor-Setup.exe

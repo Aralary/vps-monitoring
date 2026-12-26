@@ -1,17 +1,22 @@
 // Use only the bundled client's offline demo. No user config or server access.
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {readClient} from '../extension/client.js';
+import {readClient, readNames, readOnline, runUpdate} from '../extension/client.js';
 import {accept, privateView} from '../extension/model.js';
 
 const loop = new GLib.MainLoop(null, false);
 const servers = new Map();
-let passed = false;
+let pending = 3;
 let stopMetrics;
 let stopOnline;
 function done() {
     stopMetrics?.();
     stopOnline?.();
     loop.quit();
+}
+function expect(ok) {
+    if (!ok || --pending === 0)
+        done();
 }
 const timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
     done();
@@ -32,13 +37,23 @@ stopMetrics = readClient(['-demo', '-interval', '5s'], message => {
         done();
         return;
     }
-    stopOnline = readClient(['-demo', '-online', available.id], response => {
+    stopOnline = readOnline(['-demo'], available, (response, names) => {
         const view = privateView(available, response);
-        passed = Array.isArray(view?.aliases);
-        done();
-    }, done, ARGV[0]);
+        expect(Array.isArray(view?.aliases) && names === undefined);
+    }, ARGV[0]);
 }, done, ARGV[0]);
-loop.run();
-if (!passed)
+
+// Exercise the GIO paths without calling any remote service or opening an RPM.
+const [file, io] = Gio.File.new_tmp('vps-monitoring-test-XXXXXX');
+try {
+    io.get_output_stream().write_all(new TextEncoder().encode('{"revision":"test"}'), null);
+    io.close(null);
+    readNames(file, value => expect(value?.revision === 'test'));
+    runUpdate(['-demo', '-online', 'alpha'], result => expect(result?.id === 'alpha'), ARGV[0]);
+    loop.run();
+} finally {
+    file.delete(null);
+}
+if (pending)
     throw new Error('Demo client protocol test failed');
 GLib.Source.remove(timer);

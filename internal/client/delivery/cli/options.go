@@ -9,12 +9,14 @@ import (
 )
 
 type Options struct {
-	ConfigPath string
-	Demo       bool
-	Once       bool
-	Interval   time.Duration
-	Online     string
-	NewToken   string
+	ConfigPath     string
+	Demo           bool
+	Once           bool
+	Interval       time.Duration
+	Online         string
+	NewToken       string
+	CheckUpdate    bool
+	DownloadUpdate string
 }
 
 var ErrUsage = errors.New("неверные параметры. Запустите vps-client -help")
@@ -29,6 +31,8 @@ func Parse(args []string, help io.Writer) (Options, error) {
 	f.DurationVar(&o.Interval, "interval", 5*time.Second, "интервал опроса")
 	f.StringVar(&o.Online, "online", "", "показать список активных аккаунтов выбранной VPS один раз")
 	f.StringVar(&o.NewToken, "new-token", "", "записать пару токен и отпечаток в новый приватный файл")
+	f.BoolVar(&o.CheckUpdate, "check-update", false, "проверить версию клиента")
+	f.StringVar(&o.DownloadUpdate, "download-update", "", "скачать и проверить пакет выбранной версии")
 	err := f.Parse(args)
 	if errors.Is(err, flag.ErrHelp) {
 		f.SetOutput(help)
@@ -37,6 +41,18 @@ func Parse(args []string, help io.Writer) (Options, error) {
 	}
 	if err != nil || f.NArg() != 0 {
 		return Options{}, ErrUsage
+	}
+	updateFlag := false
+	f.Visit(func(item *flag.Flag) {
+		if item.Name == "check-update" || item.Name == "download-update" {
+			updateFlag = true
+		}
+	})
+	if updateFlag {
+		if len(args) > 2 || f.NFlag() != 1 || (!o.CheckUpdate && o.DownloadUpdate == "") {
+			return Options{}, ErrUsage
+		}
+		return o, nil
 	}
 	if o.NewToken != "" && f.NFlag() == 1 {
 		return o, nil

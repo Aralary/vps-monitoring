@@ -15,6 +15,65 @@ export function text(value, limit = 80) {
         !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
 }
 
+// Only the packaged client contacts the release service and verifies downloads.
+// The extension never accepts a URI or an arbitrary path as an install target.
+function newer(latest, version) {
+    if (typeof latest !== 'string' || !/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){2}$/.test(latest))
+        return false;
+    const installed = version.split('.').map(Number);
+    const parts = latest.split('.').map(Number);
+    const i = parts.findIndex((part, index) => part !== installed[index]);
+    return i >= 0 && parts[i] > installed[i];
+}
+
+export class ClientUpdate {
+    status = 'idle';
+
+    constructor(version, cache) {
+        this.version = version;
+        this.cache = cache;
+    }
+
+    begin() {
+        if (this.status === 'checking' || this.status === 'downloading')
+            return null;
+        if (this.status === 'available') {
+            this.status = 'downloading';
+            return ['-download-update', this.latest];
+        }
+        this.status = 'checking';
+        this.path = this.latest = null;
+        return ['-check-update'];
+    }
+
+    finish(reply) {
+        if (this.status === 'downloading') {
+            const path = this.cache + '/vps-monitoring/updates/' + this.latest +
+                '/gnome-shell-extension-vps-monitoring.x86_64.rpm';
+            if (reply?.status === 'downloaded' && text(path, 4096) && path.startsWith('/') &&
+                reply.path === path && reply.latest === this.latest && reply.version === this.version) {
+                this.status = 'downloaded';
+                this.path = path;
+                return path;
+            }
+        } else if (this.status === 'checking') {
+            if (reply?.version === this.version && reply.status === 'current') {
+                this.status = 'current';
+                return null;
+            }
+            if (reply?.version === this.version && reply.status === 'available' && newer(reply.latest, this.version)) {
+                this.status = 'available';
+                this.latest = reply.latest;
+                return null;
+            }
+        } else {
+            return null;
+        }
+        this.status = 'error';
+        return null;
+    }
+}
+
 function amount(v) {
     return Number.isFinite(v) && v >= 0 ? v : null;
 }
@@ -205,7 +264,7 @@ export function accept(servers, message, now = Date.now()) {
 
 // Keep this view outside the history. The private command may return a newer
 // account sample if the agent updated between the two independent requests.
-export function privateView(server, message, now = Date.now()) {
+export function privateView(server, message, now = Date.now(), names = null) {
     const sample = server?.current;
     if (!sample || sample.accounts === null || message?.id !== server.id ||
         message.revision !== server.revision)
@@ -221,7 +280,25 @@ export function privateView(server, message, now = Date.now()) {
         data.aliases.length + data.unlabeled_count !== data.online_accounts ||
         (at === sample.accountsAt && data.online_accounts !== sample.accounts))
         return null;
-    return {at, aliases: data.aliases.slice(), unlabeled: data.unlabeled_count};
+    const aliases = data.aliases.slice();
+    return {at, aliases: localNames(server, aliases, names), unlabeled: data.unlabeled_count};
+}
+
+// Keep names local to this view and require the exact byte revision of servers.json.
+// The demo client has no such revision. Missing or ambiguous labels stay private aliases.
+function localNames(server, aliases, names) {
+    if (!/^[a-f0-9]{32}$/.test(server.revision) || names?.revision !== server.revision ||
+        !names.servers || !Object.hasOwn(names.servers, server.id))
+        return aliases;
+    const labels = names.servers[server.id];
+    if (!labels || typeof labels !== 'object' || Array.isArray(labels))
+        return aliases;
+    const resolved = aliases.map(alias => {
+        const name = Object.hasOwn(labels, alias) ? labels[alias] : null;
+        return text(name, 256) && name.trim() === name && !/[\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)
+            ? name : alias;
+    });
+    return new Set(resolved).size === resolved.length ? resolved : aliases;
 }
 
 // Each request gets its own identity, even when reopening the same server.
@@ -246,10 +323,10 @@ export class PrivateList {
             started: this._monotonic(),
         };
         this.active = request;
-        const finish = message => {
+        const finish = (message, names) => {
             if (request !== this.active || request.view)
                 return;
-            request.view = privateView(server, message) ?? {error: 'Список недоступен'};
+            request.view = privateView(server, message, Date.now(), names) ?? {error: 'Список недоступен'};
             if (!request.view.error) {
                 const age = Math.max(0, Date.now() - request.view.at);
                 request.deadline = this._monotonic() + Math.max(0, 30000 - age);

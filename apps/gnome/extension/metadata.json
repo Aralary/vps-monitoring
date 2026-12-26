@@ -6,5 +6,6 @@
     "session-modes": ["user"],
     "settings-schema": "org.gnome.shell.extensions.vps-monitoring",
     "url": "https://github.com/Aralary/vps-monitoring",
-    "version": 1
+    "version": 2,
+    "version-name": "1.0.1"
 }
