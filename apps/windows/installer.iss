@@ -7,6 +7,7 @@ AppId=VpsMonitor.Windows
 AppName=VPS Monitoring
 AppVersion={#BuildVersion}
 DefaultDirName={localappdata}\Programs\VpsMonitor
+SetupIconFile=Assets\VpsMonitor.ico
 UninstallDisplayIcon={app}\VpsMonitor.exe
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

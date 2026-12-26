@@ -11,6 +11,8 @@
 
 Сборки не подписаны. Перед обновлением закройте приложение через **Выход** в трее. Приватная конфигурация в поставку не входит. При первом запуске без [профиля](#подключение) откроется демонстрация.
 
+Внизу меню трея показана версия запущенного приложения. У сборок GitHub Actions это `ci-<номер запуска>`. Если на диске несколько переносимых копий, обновите ту, на которую указывает ярлык.
+
 ## Сборка из исходников
 
 Для сборки нужны Windows, [SDK .NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) и Go версии из [go.mod](../../go.mod) или новее. Выполните в PowerShell из корня проекта.
@@ -29,6 +31,10 @@ dotnet publish apps/windows/VpsMonitor.csproj -c Release -r win-x64 --self-conta
 ```
 
 Файл появится в `bin/installer/VpsMonitor-Setup.exe`. В GitHub Actions используются SDK .NET 10 и Inno Setup из [образа Windows](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-VS2026-Readme.md).
+
+### Значок приложения
+
+Карточка использует векторный [Logo.xaml](Assets/Logo.xaml). EXE и установщик используют готовый [VpsMonitor.ico](Assets/VpsMonitor.ico) с десятью размерами от 16 до 256 пикселей. После редактирования вектора обновите ICO командой `& .\apps\windows\Assets\Export-Icon.ps1` в Windows PowerShell и сохраните оба файла в одном коммите. Для обычной сборки и запуска всё уже включено.
 
 ## Подключение
 

@@ -28,13 +28,24 @@ function drawing(style, paint) {
 
 export function pulse() {
     return drawing('vps-pulse', (cr, w, h) => {
-        cr.setSourceRGB(...mint);
+        // Center the 128 × 128 mark, trimming only the empty margins for the panel.
+        const scale = Math.min(w / 112, h / 84);
+        cr.translate(w / 2, h / 2);
+        cr.scale(scale, scale);
+        cr.translate(-64, -64);
+        cr.setSourceRGB(0x74 / 255, 0xf5 / 255, 0xd6 / 255);
         cr.setLineJoin(Cairo.LineJoin.ROUND);
-        cr.setLineWidth(h / 8);
-        cr.moveTo(0, h * 0.5);
-        for (const [x, y] of [[0.26, 0.5], [0.4, 0.1], [0.61, 0.9], [0.75, 0.5], [1, 0.5]])
-            cr.lineTo(w * x, h * y);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.setLineWidth(10);
+        cr.moveTo(18, 65);
+        cr.lineTo(38, 65);
+        cr.lineTo(52, 30);
+        cr.lineTo(73, 98);
+        cr.lineTo(87, 60);
+        cr.lineTo(106, 60);
         cr.stroke();
+        cr.arc(106, 60, 10, 0, 2 * Math.PI);
+        cr.fill();
     });
 }
 

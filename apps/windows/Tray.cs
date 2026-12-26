@@ -12,7 +12,7 @@ internal sealed class Tray : IDisposable
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(nint icon);
 
-    private readonly Icon normal = Pulse(Color.FromArgb(114, 239, 211));
+    private readonly Icon normal = Pulse(Color.FromArgb(116, 245, 214));
     private readonly Icon warning = Pulse(Color.FromArgb(255, 170, 105));
     private readonly Icon waiting = Pulse(Color.FromArgb(190, 208, 235));
     private Icon? badge;
@@ -39,10 +39,17 @@ internal sealed class Tray : IDisposable
         using var bitmap = new Bitmap(32, 32);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var background = new SolidBrush(Color.FromArgb(16, 33, 56));
-        graphics.FillEllipse(background, 0, 0, 32, 32);
-        using var pen = new Pen(color, 3) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
-        graphics.DrawLines(pen, new Point[] { new(4, 16), new(10, 16), new(14, 6), new(19, 26), new(23, 16), new(28, 16) });
+        graphics.ScaleTransform(0.25f, 0.25f);
+        var bounds = new Rectangle(0, 0, 128, 128);
+        using var background = new LinearGradientBrush(bounds, Color.FromArgb(28, 89, 98),
+            Color.FromArgb(11, 25, 52), LinearGradientMode.ForwardDiagonal);
+        using var tile = new GraphicsPath();
+        tile.AddRoundedRectangle(bounds, new Size(32, 32));
+        graphics.FillPath(background, tile);
+        using var pen = new Pen(color, 10) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+        graphics.DrawLines(pen, new Point[] { new(18, 65), new(38, 65), new(52, 30), new(73, 98), new(87, 60), new(106, 60) });
+        using var dot = new SolidBrush(color);
+        graphics.FillEllipse(dot, 96, 50, 20, 20);
         return CopyIcon(bitmap);
     }
 
@@ -108,6 +115,7 @@ internal sealed class Tray : IDisposable
         menu.Items.Add(new ToolStripMenuItem("Демонстрация", null, (_, _) => app.SwitchTo(null)) { Checked = app.IsDemo });
         menu.Items.Add("Обновить сейчас", null, (_, _) => app.Retry());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem($"VPS Monitoring · {Application.ProductVersion}") { Enabled = false });
         menu.Items.Add("Выход", null, (_, _) => app.Quit());
     }
 
