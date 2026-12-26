@@ -3,6 +3,7 @@
 import hashlib
 import http.client
 import json
+import os
 from pathlib import Path
 import secrets
 import signal
@@ -66,6 +67,37 @@ with tempfile.TemporaryDirectory() as tmp:
         request(basic, "/v1/xray/online", 403)
         request(private, "/v1/xray/online", 503)
         request(secrets.token_urlsafe(32), "/v1/metrics", 401)
+        settings = root / "servers.json"
+
+        def client(secret, *args, trust=True):
+            settings.write_text(json.dumps({"servers": [{
+                "id": "test", "name": "Demo", "url": f"https://localhost:{port}",
+                "token": secret,
+            }]}), encoding="utf-8")
+            env = dict(os.environ)
+            if trust:
+                env["SSL_CERT_FILE"] = str(cert)
+            proc = subprocess.run(["./bin/vps-client", "-config", settings, *args],
+                                  env=env, capture_output=True, timeout=7, check=True)
+            if proc.stderr or secret.encode() in proc.stdout or b"localhost" in proc.stdout:
+                raise RuntimeError("Client disclosed a credential or endpoint")
+            return json.loads(proc.stdout)
+
+        if client(basic, "-once", trust=False)["status"] != "tls":
+            raise RuntimeError("Untrusted certificate accepted")
+        if client(secrets.token_urlsafe(32), "-once")["status"] != "auth":
+            raise RuntimeError("Authentication error not detected")
+        if client(basic, "-online", "test")["status"] != "forbidden":
+            raise RuntimeError("Restricted list available")
+        if client(private, "-online", "test")["status"] != "unavailable":
+            raise RuntimeError("Unavailable list did not fail closed")
+        for attempt in range(10):
+            snapshot = client(basic, "-once")
+            if snapshot["status"] != "stale":
+                break
+            time.sleep(0.1)
+        if snapshot["status"] != "ok" or not snapshot["metrics"]["memory"]:
+            raise RuntimeError("Failed to fetch public metrics")
         request(basic, "/v1/metrics", 200)
         proc.send_signal(signal.SIGTERM)
         streams = proc.communicate(timeout=7)
