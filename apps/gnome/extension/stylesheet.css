@@ -1,0 +1,90 @@
+/* Keep all selectors local to this extension. */
+.vps-panel { spacing: 7px; padding: 0 4px; }
+.vps-indicator { max-width: 290px; font-weight: 600; }
+.vps-pulse { width: 21px; height: 15px; }
+.vps-menu .popup-menu-content {
+    background-color: #151d29;
+    border: 1px solid #354354;
+    border-radius: 18px;
+    padding: 0;
+}
+.vps-menu .vps-content { padding: 0; margin: 0; spacing: 0; }
+.vps-menu .vps-content .popup-menu-ornament { width: 0; padding: 0; margin: 0; }
+.vps-root {
+    width: 422px;
+    padding: 13px 15px 10px;
+    color: #f5f7fb;
+    font-size: 1em;
+    spacing: 12px;
+}
+.vps-top { spacing: 10px; padding: 0 2px 10px; border-bottom: 1px solid #37465b; }
+.vps-title { font-size: 1.48em; font-weight: 800; }
+.vps-demo {
+    color: #ffe3a2;
+    background-color: #4a3b2c;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-size: 0.88em;
+}
+.vps-action { border-radius: 16px; padding: 7px; color: #c9d6f1; }
+.vps-action:hover, .vps-action:focus { background-color: #334356; color: white; }
+.vps-icon { icon-size: 19px; color: #c9d6f1; }
+.vps-scroll { max-height: 510px; }
+.vps-body, .vps-stack { spacing: 11px; }
+.vps-card, .vps-settings {
+    background-color: #1e2a39;
+    border: 1px solid #2a3849;
+    border-radius: 13px;
+    padding: 5px;
+}
+.vps-switch { padding: 7px 10px; border-radius: 8px; }
+.vps-switch:hover, .vps-switch:focus { background-color: #2b3a4d; }
+.vps-head { spacing: 13px; }
+.vps-summary { spacing: 12px; font-size: 0.96em; }
+.vps-server { font-size: 1.18em; font-weight: bold; }
+.vps-status { font-size: 0.92em; }
+.vps-mint { color: #78f3d9; }
+.vps-iris { color: #d3baff; }
+.vps-error { color: #ffad95; }
+.vps-muted, .vps-caption { color: #c2d0e7; }
+.vps-caption { font-size: 0.86em; max-width: 110px; }
+.vps-details { spacing: 10px; padding: 2px 6px 6px; }
+.vps-line { spacing: 9px; }
+.vps-plots {
+    border-top: 1px solid #3a495e;
+    border-bottom: 1px solid #3a495e;
+    padding: 11px 4px;
+    spacing: 15px;
+}
+.vps-measure { spacing: 3px; width: 164px; }
+.vps-value { font-size: 1.79em; font-weight: 800; }
+.vps-chart { height: 44px; }
+.vps-sparkline { height: 26px; }
+.vps-bar { height: 4px; }
+.vps-rule { width: 1px; background-color: #415064; }
+.vps-traffic { padding: 0 5px; spacing: 7px; }
+.vps-rate { font-size: 1.04em; font-weight: bold; }
+.vps-down, .vps-traffic .vps-iris { font-size: 1.45em; font-weight: bold; }
+.vps-down { color: #94eeff; }
+.vps-traffic .vps-caption { max-width: 60px; }
+.vps-extras { padding: 0 5px 3px; spacing: 6px; }
+.vps-xray {
+    background-color: #2e3b4e;
+    border-radius: 11px;
+    padding: 7px 9px 7px 16px;
+    spacing: 13px;
+}
+.vps-name { font-weight: bold; font-size: 1.04em; }
+.vps-online {
+    min-width: 138px;
+    padding: 7px 11px;
+    background-color: #2d555a;
+    font-size: 1.04em;
+    border-radius: 10px;
+}
+.vps-online .vps-icon { color: #a2edee; }
+.vps-online:hover, .vps-online:focus { background-color: #326c6a; }
+.vps-list { padding: 3px 9px 5px; spacing: 6px; }
+.vps-settings { padding: 12px; spacing: 2px; }
+.vps-footer { border-top: 1px solid #37465b; padding: 8px 2px 0; spacing: 8px; }
+.vps-footer .vps-muted { font-size: 0.92em; }

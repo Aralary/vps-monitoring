@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.vps-monitoring" path="/org/gnome/shell/extensions/vps-monitoring/">
+    <key name="selected" type="s">
+      <default>''</default>
+      <summary>Локальный идентификатор выбранного сервера</summary>
+    </key>
+    <key name="pins" type="a{sas}">
+      <default>{}</default>
+      <summary>Показатели верхней панели по серверам в порядке выбора</summary>
+    </key>
+  </schema>
+</schemalist>
