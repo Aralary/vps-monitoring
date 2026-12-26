@@ -73,15 +73,19 @@ class SettingsActivity : SecureActivity() {
     private fun edit(old: Server?) {
         val name = field("Название", InputType.TYPE_TEXT_VARIATION_NORMAL, old?.name.orEmpty())
         val address = field("Адрес HTTPS", InputType.TYPE_TEXT_VARIATION_URI, old?.url.orEmpty())
+        val certificate = field("Сертификат сервера (необязательно)", InputType.TYPE_TEXT_VARIATION_NORMAL,
+            old?.certificateDer.orEmpty())
         val secret = field(if (old == null) "Токен" else "Новый токен", InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val message = label("", color = peach)
         val form = column().apply {
             pad(20, 8)
             item(name)
             item(address, top = 10)
+            item(certificate, top = 10)
+            item(label("Вставьте certificate_der одной строкой. Для системного доверия оставьте поле пустым.", 13, muted), top = 5)
             item(secret, top = 10)
             if (old != null) {
-                item(label("Чтобы оставить токен, сохраните адрес и не заполняйте последнее поле.", 13, muted), top = 5)
+                item(label("Если адрес и сертификат прежние, оставьте поле токена пустым для сохранения текущего токена.", 13, muted), top = 5)
             }
             item(message, top = 6)
         }
@@ -100,15 +104,12 @@ class SettingsActivity : SecureActivity() {
         val dialog = builder.create()
         dialog.showSecure()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val url = address.text.toString().trim()
-            val token = secret.text.toString().trim().ifEmpty {
-                old?.token?.takeIf { old.sameOrigin(url) }.orEmpty()
-            }
-            if (old != null && !old.sameOrigin(url) && (token.isEmpty() || token == old.token)) {
-                message.text = "Для другого адреса введите новый токен"
+            val candidate = config.edited(old, name.text.toString().trim(), address.text.toString().trim(),
+                secret.text.toString().trim(), certificate.text.toString().trim())
+            if (candidate == null) {
+                message.text = "При изменении адреса или сертификата нужен новый токен"
                 return@setOnClickListener
             }
-            val candidate = config.edited(old, name.text.toString().trim(), url, token)
             candidate.problem()?.let {
                 message.text = it
                 return@setOnClickListener

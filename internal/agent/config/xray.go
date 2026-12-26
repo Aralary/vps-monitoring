@@ -14,6 +14,7 @@ type Xray struct {
 	Binary      string            `json:"binary"`
 	StatsServer string            `json:"stats_server"`
 	Confirmed   bool              `json:"stats_confirmed"`
+	WaitForUser bool              `json:"stats_wait_for_user"`
 	Aliases     map[string]string `json:"aliases"`
 }
 
@@ -26,6 +27,10 @@ func decodeSection[T any](raw json.RawMessage, dst **T) error {
 	return nil
 }
 
+func (x Xray) PollAccounts() bool { return x.Confirmed || x.WaitForUser }
+
 func (x *Xray) valid() bool {
-	return x == nil || (domain.ValidXrayAccounts(x.Binary, x.StatsServer, x.Confirmed, x.Aliases) && domain.ValidTCPPorts(x.TCPPorts))
+	return x == nil || (!(x.Confirmed && x.WaitForUser) &&
+		domain.ValidXrayAccounts(x.Binary, x.StatsServer, x.PollAccounts(), x.Aliases) &&
+		domain.ValidTCPPorts(x.TCPPorts))
 }

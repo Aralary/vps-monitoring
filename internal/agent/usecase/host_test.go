@@ -23,7 +23,7 @@ func TestHostIndependentSchedules(t *testing.T) {
 			calls++
 			time.Sleep(500 * time.Millisecond)
 			return domain.Online{Aliases: []string{"demo"}, UnlabeledCount: 1}, nil
-		}, func(context.Context) (int, error) { return 0, nil }, 2*time.Second, time.Second)
+		}, func(context.Context) (int, error) { return 0, nil }, 2*time.Second, time.Second, false)
 		if err != nil {
 			t.Fatal(err)
 		}

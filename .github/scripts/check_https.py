@@ -1,5 +1,6 @@
 """Exercise the actual Linux TLS listener on loopback. Keep all test data ephemeral."""
 
+import base64
 import hashlib
 import http.client
 import json
@@ -42,6 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
         "-keyout", key, "-out", cert, "-days", "1", "-nodes", "-subj", "/CN=localhost",
         "-addext", "subjectAltName=DNS:localhost",
+        "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "extendedKeyUsage=serverAuth",
     ], check=True, capture_output=True, timeout=15)
     context = ssl.create_default_context(cafile=str(cert))
     with socket.socket() as sock:
@@ -69,22 +71,28 @@ with tempfile.TemporaryDirectory() as tmp:
         request(secrets.token_urlsafe(32), "/v1/metrics", 401)
         settings = root / "servers.json"
 
-        def client(secret, *args, trust=True):
-            settings.write_text(json.dumps({"servers": [{
-                "id": "test", "name": "Demo", "url": f"https://localhost:{port}",
-                "token": secret,
-            }]}), encoding="utf-8")
+        certificate = base64.b64encode(ssl.PEM_cert_to_DER_cert(cert.read_text())).decode("ascii")
+
+        def client(secret, *args, trust=True, pin=False, hostname="localhost"):
+            server = {"id": "test", "name": "Demo", "url": f"https://{hostname}:{port}", "token": secret}
+            if pin:
+                server["certificate_der"] = certificate
+            settings.write_text(json.dumps({"servers": [server]}), encoding="utf-8")
             env = dict(os.environ)
             if trust:
                 env["SSL_CERT_FILE"] = str(cert)
+            else:
+                env.pop("SSL_CERT_FILE", None)
             proc = subprocess.run(["./bin/vps-client", "-config", settings, *args],
                                   env=env, capture_output=True, timeout=7, check=True)
-            if proc.stderr or secret.encode() in proc.stdout or b"localhost" in proc.stdout:
+            if proc.stderr or any(v.encode() in proc.stdout for v in (secret, hostname, certificate)):
                 raise RuntimeError("Client disclosed a credential or endpoint")
             return json.loads(proc.stdout)
 
         if client(basic, "-once", trust=False)["status"] != "tls":
             raise RuntimeError("Untrusted certificate accepted")
+        if client(basic, "-once", trust=False, pin=True, hostname=host)["status"] != "tls":
+            raise RuntimeError("Per-server certificate bypassed hostname verification")
         if client(secrets.token_urlsafe(32), "-once")["status"] != "auth":
             raise RuntimeError("Authentication error not detected")
         if client(basic, "-online", "test")["status"] != "forbidden":
@@ -98,6 +106,8 @@ with tempfile.TemporaryDirectory() as tmp:
             time.sleep(0.1)
         if snapshot["status"] != "ok" or not snapshot["metrics"]["memory"]:
             raise RuntimeError("Failed to fetch public metrics")
+        if client(basic, "-once", trust=False, pin=True)["status"] != "ok":
+            raise RuntimeError("Failed to fetch metrics with a per-server certificate")
         request(basic, "/v1/metrics", 200)
         proc.send_signal(signal.SIGTERM)
         streams = proc.communicate(timeout=7)

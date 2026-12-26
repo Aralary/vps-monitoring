@@ -1,0 +1,27 @@
+[Unit]
+Description=VPS Monitoring agent (Podman)
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/opt/vps-monitoring/rootfs /etc/vps-monitoring
+
+[Service]
+Type=exec
+Environment=PODMAN_SYSTEMD_UNIT=%n
+RuntimeDirectory=vps-monitoring
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/podman run --name vps-monitoring-agent --rm \
+    --cidfile=%t/vps-monitoring/agent.cid \
+    --network=host --user=65532:65532 --cap-drop=ALL \
+    --security-opt=no-new-privileges --read-only --read-only-tmpfs=false \
+    --pids-limit=64 --log-driver=none \
+    --volume=/etc/vps-monitoring:/etc/vps-monitoring:ro \
+    --volume=/usr/local/bin/xray:/xray:ro \
+    --rootfs /opt/vps-monitoring/rootfs /vps-agent -config /etc/vps-monitoring/agent.json
+ExecStop=/usr/bin/podman stop --time 10 --cidfile=%t/vps-monitoring/agent.cid
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=25s
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
