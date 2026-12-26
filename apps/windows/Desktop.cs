@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
+using Rectangle = System.Drawing.Rectangle;
 
 namespace VpsMonitor;
 
@@ -17,6 +19,7 @@ internal static class Desktop
         public int Left, Top, Right, Bottom;
         public readonly int Width => Right - Left;
         public readonly int Height => Bottom - Top;
+        public readonly Rectangle Bounds => Rectangle.FromLTRB(Left, Top, Right, Bottom);
     }
 
     [DllImport("user32.dll")]
@@ -89,6 +92,7 @@ internal sealed class AppBar
     private readonly Func<Screen> screen;
     private readonly AppBarData data;
     private bool registered, positioning, queued;
+    private Rectangle? reserved;
 
     public AppBar(Window window, Func<Screen> screen)
     {
@@ -108,6 +112,9 @@ internal sealed class AppBar
         if (!registered) return false;
         window.Show();
         Position();
+        // The first WPF layout and a per-monitor DPI change can still move
+        // the HWND after Show returns. Reconcile once after loading/rendering.
+        QueuePosition();
         return true;
     }
 
@@ -115,6 +122,7 @@ internal sealed class AppBar
     {
         if (!registered) return;
         registered = false;
+        reserved = null;
         var request = data;
         SHAppBarMessage(Remove, ref request);
     }
@@ -126,12 +134,17 @@ internal sealed class AppBar
         if (msg == TaskbarCreated)
         {
             registered = false;
+            reserved = null;
             if (window.IsVisible) Dock();
         }
         else if (msg == WmActivate)
             SHAppBarMessage(Activate, ref request);
-        else if (msg == WmWindowPosChanged)
+        else if (msg == WmWindowPosChanged && reserved is { } target)
+        {
             SHAppBarMessage(WindowPosChanged, ref request);
+            if (!positioning && Desktop.GetWindowRect(hwnd, out var actual) && actual.Bounds != target)
+                QueuePosition();
+        }
         else if (msg == Callback && wParam == FullScreen)
             window.Topmost = lParam == 0;
         else if (msg == WmDpiChanged || (msg == Callback && !positioning &&
@@ -148,7 +161,7 @@ internal sealed class AppBar
         {
             queued = false;
             Position();
-        });
+        }, DispatcherPriority.ContextIdle);
     }
 
     public void Position()
@@ -162,15 +175,17 @@ internal sealed class AppBar
             request.Rect = new Desktop.Rect { Left = bounds.Left, Top = bounds.Top,
                 Right = bounds.Right, Bottom = bounds.Bottom };
             bool autoHide = SHAppBarMessage(GetAutoHideBarEx, ref request) != 0;
-            var height = (int)Math.Round(40 * VisualTreeHelper.GetDpi(window).DpiScaleY);
+            var height = BarLayout.Height(VisualTreeHelper.GetDpi(window).DpiScaleY);
             request.Rect.Top = bounds.Bottom - height;
             SHAppBarMessage(QueryPos, ref request);
-            if (autoHide) request.Rect.Bottom = Math.Min(request.Rect.Bottom, bounds.Bottom - 2);
-            request.Rect.Top = request.Rect.Bottom - height;
+            var anchored = BarLayout.Anchor(request.Rect.Bounds, bounds.Bottom, height, autoHide);
+            request.Rect.Top = anchored.Top;
+            request.Rect.Bottom = anchored.Bottom;
             SHAppBarMessage(SetPos, ref request);
             var r = request.Rect;
-            if (r.Height > 0 && r.Width > 0 && (!Desktop.GetWindowRect(data.Window, out var current) ||
-                current.Left != r.Left || current.Top != r.Top || current.Width != r.Width || current.Height != r.Height))
+            if (r.Height <= 0 || r.Width <= 0) return;
+            reserved = r.Bounds;
+            if (!Desktop.GetWindowRect(data.Window, out var current) || current.Bounds != reserved)
                 Desktop.SetWindowPos(data.Window, 0, r.Left, r.Top, r.Width, r.Height, 4 | 16);
         }
         finally { positioning = false; }

@@ -166,9 +166,11 @@ public partial class App : Application
             };
             if (s.LastSuccess != null) hint += " Последний ответ в " + Display.Time(s.LastSuccess) + ".";
         }
+        var taskbar = TaskbarMetrics.For(Settings.ShowTaskbarMetrics ? Selected : null, IsDemo);
+        card.Title = taskbar.Title;
         if (card.IsVisible) card.Update(Selected, hint);
         if (bar.IsVisible) bar.Update(error);
-        tray.Update(error);
+        tray.Update(error, taskbar.CpuBadge);
     }
 
     internal void ShowCard(string? id = null)

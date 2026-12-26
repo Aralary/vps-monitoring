@@ -12,6 +12,7 @@ internal sealed class Preferences
     private static readonly string FileName = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VpsMonitor", "window.json");
     public bool ShowBar { get; set; } = true;
+    public bool ShowTaskbarMetrics { get; set; }
     public bool OnTop { get; set; }
     public string? Monitor { get; set; }
     public int? Left { get; set; }
