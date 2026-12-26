@@ -27,7 +27,7 @@
 
 ## Сборка из корня репозитория
 
-Для Linux или WSL понадобятся Bash, Go 1.26.x, JDK 17, [Gradle 8.11.1](https://gradle.org/release-checksums/), Android SDK с `sdkmanager` в PATH и переменная `ANDROID_HOME`. [AGP 8.10.1](https://developer.android.com/build/releases/agp-8-10-0-release-notes), [Kotlin 2.2.21](https://kotlinlang.org/docs/gradle-configure-project.html) и WorkManager 2.10.1 заданы в [app/build.gradle.kts](app/build.gradle.kts).
+Для Linux или WSL понадобятся Bash, Go версии из [go.mod](../../go.mod) или новее, JDK 17, [Gradle 8.11.1](https://gradle.org/release-checksums/), Android SDK с `sdkmanager` в PATH и переменная `ANDROID_HOME`. [AGP 8.10.1](https://developer.android.com/build/releases/agp-8-10-0-release-notes), [Kotlin 2.2.21](https://kotlinlang.org/docs/gradle-configure-project.html) и WorkManager 2.10.1 заданы в [app/build.gradle.kts](app/build.gradle.kts).
 
 ```sh
 sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;27.3.13750724"
