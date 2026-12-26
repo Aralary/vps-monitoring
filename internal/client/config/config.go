@@ -25,6 +25,7 @@ type profile struct {
 	domain.Server
 	// Distinguish an omitted field from null and an empty string.
 	CertificateDER json.RawMessage `json:"certificate_der"`
+	ForwardPort    json.RawMessage `json:"local_forward_port"`
 }
 
 func Parse(r io.Reader) ([]domain.Server, error) {
@@ -61,6 +62,11 @@ func Parse(r io.Reader) ([]domain.Server, error) {
 				return nil, ErrConfig
 			}
 			s.Certificate = leaf
+		}
+		if s.ForwardPort != nil {
+			if s.Certificate == nil || json.Unmarshal(s.ForwardPort, &s.LocalForwardPort) != nil || s.LocalForwardPort == 0 {
+				return nil, ErrConfig
+			}
 		}
 		s.URL = strings.TrimSuffix(s.URL, "/")
 		servers[i] = s.Server
