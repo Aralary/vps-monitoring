@@ -1,0 +1,31 @@
+<Window x:Class="VpsMonitor.OnlineWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Кто онлайн" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+    Background="Transparent" Foreground="#F4F7FF" FontFamily="Segoe UI" FontSize="16"
+    Width="340" SizeToContent="Height" MaxHeight="430" ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner" UseLayoutRounding="True">
+  <Border Style="{StaticResource Panel}">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Click="Dismiss"
+                  ToolTip="Закрыть список" AutomationProperties.Name="Закрыть список"/>
+          <TextBlock FontWeight="SemiBold" FontSize="21" Text="Кто онлайн" />
+        </DockPanel>
+        <TextBlock x:Name="Subtitle" Style="{StaticResource Hint}"/>
+        <Border Style="{StaticResource Line}"/>
+      </StackPanel>
+      <StackPanel x:Name="Summary" DockPanel.Dock="Bottom">
+        <Border Style="{StaticResource Line}"/>
+        <DockPanel>
+          <TextBlock Style="{StaticResource Hint}" Text="Аккаунтов онлайн" VerticalAlignment="Center"/>
+          <TextBlock x:Name="Total" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+        </DockPanel>
+      </StackPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="List"/>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>
