@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"github.com/Aralary/vps-monitoring/internal/strictjson"
 )
 
 func (cfg *Config) loadFile(path string, explicit map[string]bool) error {
@@ -20,6 +22,9 @@ func (cfg *Config) loadFile(path string, explicit map[string]bool) error {
 	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))
 	if err != nil || len(data) > maxSize {
 		return errors.New("не удалось прочитать файл настроек. Максимальный размер 64 КиБ")
+	}
+	if !strictjson.UniqueFields(data, "aliases") {
+		return errors.New("неверный JSON или повторяющиеся поля в файле настроек")
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil || fields == nil {
