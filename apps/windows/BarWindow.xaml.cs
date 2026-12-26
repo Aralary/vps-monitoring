@@ -13,10 +13,10 @@ namespace VpsMonitor;
 internal static class PanelRows
 {
     public static void Refresh<T, TRow>(Panel panel, IEnumerable<T> items, Func<T, string> key,
-        Func<string, TRow> create, Action<TRow, T> update) where TRow : FrameworkElement
+        Func<string, TRow> create, Action<TRow, T> update, int startIndex = 0) where TRow : FrameworkElement
     {
         var children = panel.Children;
-        int index = 0;
+        int index = startIndex;
         foreach (var item in items)
         {
             string id = key(item);
@@ -76,11 +76,11 @@ public partial class BarWindow : Window
 
     private Brush Color(string key) => (Brush)FindResource(key);
 
-    private TextBlock Text(string text, string? color = null, double minWidth = 0) => new()
+    private TextBlock Text(string text, string? color = null) => new()
     {
         Text = text, Foreground = color == null ? Brushes.White : Color(color),
-        Margin = new Thickness(11, 0, 11, 0), VerticalAlignment = VerticalAlignment.Center,
-        TextTrimming = TextTrimming.CharacterEllipsis, MinWidth = minWidth, MaxWidth = 210
+        VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210
     };
 
     internal void Update(string? error)
@@ -101,27 +101,66 @@ public partial class BarWindow : Window
             id => new ServerRow(this, id), (row, server) => row.Update(server));
     }
 
+    // Reserve room for three-digit CPU, RAM and account values as a group.
+    // Share the spare room between all gaps, leaving no empty last column.
+    private sealed class MetricStrip : Panel
+    {
+        public const int CoreCount = 3;
+        private const double CoreWidth = 220;
+        private const double MinGap = 12;
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            double core = 0, extra = 0, height = 0;
+            for (int i = 0; i < InternalChildren.Count; i++)
+            {
+                var child = InternalChildren[i];
+                child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+                if (i < CoreCount) core += child.DesiredSize.Width;
+                else extra += child.DesiredSize.Width;
+                height = Math.Max(height, child.DesiredSize.Height);
+            }
+            return new Size(Math.Max(core, CoreWidth) + extra + MinGap * InternalChildren.Count, height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            double width = 0;
+            foreach (UIElement child in InternalChildren) width += child.DesiredSize.Width;
+            double gap = (finalSize.Width - width) / InternalChildren.Count;
+            double x = 0;
+            foreach (UIElement child in InternalChildren)
+            {
+                x += gap;
+                child.Arrange(new Rect(x, 0, child.DesiredSize.Width, finalSize.Height));
+                x += child.DesiredSize.Width;
+            }
+            return finalSize;
+        }
+    }
+
     private sealed class ServerRow : Border
     {
         private readonly BarWindow bar;
         private readonly Button button;
         private readonly TextBlock dot, name, cpu, ram, online, status;
-        private readonly StackPanel extra = new() { Orientation = Orientation.Horizontal };
+        private readonly MetricStrip metrics = new();
 
         public ServerRow(BarWindow bar, string id)
         {
             this.bar = bar;
             var details = new StackPanel { Orientation = Orientation.Horizontal };
             details.Children.Add(dot = bar.Text("●"));
+            dot.Margin = new Thickness(0, 0, 10, 0);
             details.Children.Add(name = bar.Text(""));
             name.FontWeight = FontWeights.SemiBold;
-            name.Margin = new Thickness(0, 0, 14, 0);
-            details.Children.Add(cpu = bar.Text("", "Mint", 80));
-            details.Children.Add(ram = bar.Text("", "Lilac", 82));
-            details.Children.Add(online = bar.Text("", minWidth: 90));
+            metrics.Children.Add(cpu = bar.Text("", "Mint"));
+            metrics.Children.Add(ram = bar.Text("", "Lilac"));
+            metrics.Children.Add(online = bar.Text(""));
+            details.Children.Add(metrics);
             details.Children.Add(status = bar.Text("", "Warn"));
-            details.Children.Add(extra);
-            button = new Button { Content = details, Padding = new Thickness(8, 0, 8, 2) };
+            status.Margin = new Thickness(18, 0, 0, 0);
+            button = new Button { Content = details, Padding = new Thickness(16, 0, 16, 2) };
             button.Click += (_, _) => bar.app.ShowCard(id);
             Child = button;
             BorderThickness = new Thickness(0, 2, 0, 0);
@@ -136,7 +175,7 @@ public partial class BarWindow : Window
             BorderBrush = server == bar.app.Selected ? bar.Color("Mint") : Brushes.Transparent;
             name.Text = server.Name;
             dot.Foreground = bar.Color(m == null ? "Warn" : "Mint");
-            cpu.Visibility = ram.Visibility = online.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible;
+            metrics.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible;
             status.Visibility = m == null ? Visibility.Visible : Visibility.Collapsed;
             status.Text = m == null ? $"{state}   {time}" : "";
             cpu.Text = "CPU " + Display.Percent(m?.CpuPercent);
@@ -144,8 +183,10 @@ public partial class BarWindow : Window
             online.Text = Display.Number(m?.Xray?.OnlineAccounts) + " онлайн";
             var pinned = bar.app.Settings.Order(server.Id)
                 .Select(id => server.Extra.FirstOrDefault(metric => metric.Id == id)).OfType<Metric>();
-            PanelRows.Refresh(extra, pinned, metric => metric.Id, _ => bar.Text("", "Muted", 210),
-                (text, metric) => text.Text = metric.Label + " " + Display.Number(metric.Value, metric.Unit));
+            PanelRows.Refresh(metrics, pinned, metric => metric.Id, _ => bar.Text("", "Muted"),
+                (text, metric) => text.Text = metric.Label + " " +
+                    Display.Number(metric.Value, metric.Unit, metric.Unit == "%" ? "0.0" : "0.#"),
+                startIndex: MetricStrip.CoreCount);
         }
     }
 
