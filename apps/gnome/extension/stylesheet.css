@@ -31,7 +31,7 @@
 .vps-icon { icon-size: 19px; color: #c9d6f1; }
 .vps-scroll { max-height: 510px; }
 .vps-body, .vps-stack { spacing: 11px; }
-.vps-card, .vps-settings {
+.vps-card, .vps-settings, .vps-software {
     background-color: #1e2a39;
     border: 1px solid #2a3849;
     border-radius: 13px;
@@ -86,5 +86,14 @@
 .vps-online:hover, .vps-online:focus { background-color: #326c6a; }
 .vps-list { padding: 3px 9px 5px; spacing: 6px; }
 .vps-settings { padding: 12px; spacing: 2px; }
+.vps-software { padding: 12px; spacing: 8px; }
+.vps-update-button {
+    border-radius: 9px;
+    padding: 7px 12px;
+    color: #78f3d9;
+    background-color: #244b50;
+    font-weight: 600;
+}
+.vps-update-button:hover, .vps-update-button:focus { background-color: #326c6a; }
 .vps-footer { border-top: 1px solid #37465b; padding: 8px 2px 0; spacing: 8px; }
 .vps-footer .vps-muted { font-size: 0.92em; }

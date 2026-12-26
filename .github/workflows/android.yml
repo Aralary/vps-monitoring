@@ -61,8 +61,8 @@ jobs:
           echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
       - name: Build the Go client AAR
         run: bash apps/android/build-aar.sh
-      - name: Test and assemble the debug APK
-        run: gradle -p apps/android --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Test and assemble debug and unsigned release APKs
+        run: gradle -p apps/android --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
       - name: Check APK signature and Go libraries
         run: |
           apk=apps/android/app/build/outputs/apk/debug/app-debug.apk
@@ -72,5 +72,11 @@ jobs:
         with:
           name: vps-monitoring-android-debug
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vps-monitoring-android-unsigned
+          path: apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7

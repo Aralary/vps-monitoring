@@ -24,6 +24,14 @@ function label(value, style = '', expand = false) {
     return actor;
 }
 
+function wrapped(value, style = '') {
+    const actor = label(value, style, true);
+    actor.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+    actor.clutter_text.line_wrap = true;
+    actor.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+    return actor;
+}
+
 function clock(ms) {
     if (!ms)
         return '—';
@@ -182,8 +190,8 @@ class Card {
             this._listPage = page;
             rows.destroy_all_children();
             const start = page * ALIASES_PER_PAGE;
-            for (const alias of view.aliases.slice(start, start + ALIASES_PER_PAGE))
-                add(rows, add(box('vps-line'), label('●', 'vps-mint'), label(alias)));
+            for (const name of view.aliases.slice(start, start + ALIASES_PER_PAGE))
+                add(rows, add(box('vps-line'), label('●', 'vps-mint'), wrapped(name)));
         };
         if (pages <= 1) {
             draw(0);
@@ -225,17 +233,24 @@ export class Dashboard {
         button.menu.addMenuItem(item);
 
         this.demo = label('Демо', 'vps-demo');
-        this.gear = action(icon('emblem-system'), 'Показатели верхней панели', 'vps-action',
+        this.gear = action(icon('emblem-system'), 'Настройки и обновления', 'vps-action',
             () => actions.settings());
         const head = add(box('vps-top'), label('Мои серверы', 'vps-title', true), this.demo, this.gear);
+        this.version = label('', 'vps-name', true);
+        this.updateTitle = label('');
+        this.updateButton = action(this.updateTitle, 'Проверить обновления', 'vps-update-button',
+            () => actions.update());
+        this.updateNote = wrapped('', 'vps-muted');
+        this.software = add(box('vps-software', true),
+            add(box('vps-line'), this.version, this.updateButton), this.updateNote);
         this.preferences = box('vps-settings', true);
         this.body = box('vps-body', true);
         const scroll = new St.ScrollView({style_class: 'vps-scroll', x_expand: true, overlay_scrollbars: true});
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
-        scroll.set_child(add(box('vps-stack', true), this.preferences, this.body));
+        scroll.set_child(add(box('vps-stack', true), this.software, this.preferences, this.body));
         this.note = label('', 'vps-muted', true);
         const footer = add(box('vps-footer'), this.note,
-            action(icon('view-refresh'), 'Перечитать настройки и обновить', 'vps-action', () => actions.refresh()));
+            action(icon('view-refresh'), 'Перечитать настройки и обновить метрики', 'vps-action', () => actions.refresh()));
         add(item, add(box('vps-root', true), head, scroll, footer));
     }
 
@@ -246,7 +261,30 @@ export class Dashboard {
         this.preferences.destroy_all_children();
     }
 
-    render(servers, selected, expanded, pins, request, settings, demo, error) {
+    showSoftware(update) {
+        const {status, version, latest, path} = update;
+        const pending = status === 'checking' || status === 'downloading';
+        this.version.text = 'Версия ' + version;
+        this.updateTitle.text = this.updateButton.accessible_name = ({
+            checking: 'Проверяем…',
+            available: 'Скачать RPM ' + latest,
+            downloading: 'Скачиваем…',
+        })[status] ?? 'Проверить обновления';
+        this.updateButton.reactive = this.updateButton.can_focus = !pending;
+        this.updateButton.opacity = pending ? 160 : 255;
+        this.updateNote.style_class = status === 'error' ? 'vps-error' : 'vps-muted';
+        this.updateNote.text = path
+            ? 'После установки выйдите из сеанса GNOME и войдите снова. Команда для ручной установки\n' +
+                'sudo dnf install ' + GLib.shell_quote(path)
+            : ({
+                current: 'Установлена актуальная версия',
+                available: 'Доступна версия ' + latest + '. После скачивания откроется установщик.',
+                error: 'Не удалось получить или проверить обновление. Попробуйте ещё раз.',
+            })[status] ?? '';
+        this.updateNote.visible = !!this.updateNote.text;
+    }
+
+    render(servers, selected, expanded, pins, request, settings, demo, error, software) {
         const server = servers.get(selected);
         this.demo.visible = demo;
         this.indicator.text = (demo ? 'Демо · ' : '') +
@@ -262,6 +300,9 @@ export class Dashboard {
             }
             this.cards.get(entry.id).update(entry, entry.id === expanded, entry.id === request?.id ? request : null);
         }
+        this.software.visible = settings;
+        if (settings)
+            this.showSoftware(software);
         this.preferences.visible = settings && !!server;
         if (!this.preferences.visible)
             return;

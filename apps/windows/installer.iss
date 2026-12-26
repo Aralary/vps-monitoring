@@ -1,11 +1,10 @@
-#ifndef BuildVersion
-  #define BuildVersion "local"
-#endif
+#define BuildVersion "1.0.1"
 
 [Setup]
 AppId=VpsMonitor.Windows
 AppName=VPS Monitoring
 AppVersion={#BuildVersion}
+VersionInfoVersion={#BuildVersion}.0
 DefaultDirName={localappdata}\Programs\VpsMonitor
 SetupIconFile=Assets\VpsMonitor.ico
 UninstallDisplayIcon={app}\VpsMonitor.exe

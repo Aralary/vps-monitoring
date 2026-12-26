@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Remove="ui/**" />
     <Compile Include="../Client.cs" />
+    <Compile Include="../UpdateClient.cs" />
     <Compile Include="../DesktopSession.cs" />
     <Compile Include="../SshTunnel.cs" />
     <Compile Include="../BundledClient.cs" />

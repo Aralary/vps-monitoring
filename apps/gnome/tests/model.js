@@ -1,4 +1,4 @@
-import {accept, format, PrivateList, privateView, rate, WINDOW} from '../extension/model.js';
+import {accept, ClientUpdate, format, PrivateList, privateView, rate, WINDOW} from '../extension/model.js';
 
 function check(condition, message) {
     if (!condition)
@@ -105,3 +105,45 @@ elapsed += 31000;
 check(list.expire(now - 3600000) && !list.active.view.aliases, 'wall clock rollback');
 list.close();
 check(!JSON.stringify(second).includes('Луна'), 'private data entered ordinary state');
+
+const revision = 'a'.repeat(32);
+const email = 'reader@example.invalid';
+const names = {revision, servers: {second: {'Луна': email}}};
+const local = accept(new Map(), {...sample('second', now), revision}, now);
+const named = {...response, revision};
+const displayed = dictionary => privateView(local, named, now, dictionary)?.aliases[0];
+check(displayed(names) === email && displayed(null) === 'Луна', 'private name or alias fallback');
+check(displayed({...names, revision: 'b'.repeat(32)}) === 'Луна', 'changed profile');
+check(displayed({revision, servers: {first: names.servers.second}}) === 'Луна', 'other server');
+check(displayed({revision, servers: {second: Object.create(names.servers.second)}}) === 'Луна', 'inherited name');
+for (const unsafe of ['', ' leading', 'new\nline', 'hidden\u200dname', 'ab\u202ecd', 'x'.repeat(257)])
+    check(displayed({revision, servers: {second: {'Луна': unsafe}}}) === 'Луна', 'unsafe name');
+const collision = {...named, online: {...named.online, aliases: ['Луна', email], unlabeled_count: 0}};
+check(privateView(local, collision, now, names).aliases[0] === 'Луна', 'ambiguous names');
+check(privateView({...local, revision: 'demo'}, {...named, revision: 'demo'}, now,
+    {...names, revision: 'demo'}).aliases[0] === 'Луна', 'demo must never use local names');
+list.open(local, start, () => {});
+list.close();
+replies[4](named, names);
+check(!list.active && !JSON.stringify([local, named]).includes(email), 'late or retained local name');
+
+const version = '1.0.1';
+const latest = '1.0.10';
+const updates = new ClientUpdate(version, '/cache');
+const available = {status: 'available', version, latest};
+const path = '/cache/vps-monitoring/updates/' + latest + '/gnome-shell-extension-vps-monitoring.x86_64.rpm';
+check(updates.begin().join() === '-check-update' && !updates.begin(), 'single manual check');
+check(!updates.finish({status: 'current', version}) && updates.status === 'current', 'current version');
+for (const invalid of [null, {status: 'downloaded', path}, {...available, version: '1.1.0'},
+    ...[version, '0.9.9', '1.0.1000', 'v1.1.0', '1.0.11/x', '1.1.0\n', '-demo', 2]
+        .map(v => ({...available, latest: v}))]) {
+    updates.begin();
+    check(!updates.finish(invalid) && updates.status === 'error', 'invalid check result');
+}
+for (const badPath of ['https://example.invalid/file.rpm', path + '.sh', 'file.rpm', '/tmp/other.rpm', path]) {
+    check(updates.begin().join() === '-check-update' && !updates.finish(available), 'check must not install');
+    check(updates.begin().join() === '-download-update,' + latest && !updates.begin(), 'explicit download');
+    check(updates.finish({status: 'downloaded', path: badPath, version, latest}) === (badPath === path ? path : null),
+        'restrict packages to verified target');
+}
+check(updates.status === 'downloaded' && !updates.finish({status: 'downloaded', path}), 'no duplicate launch');

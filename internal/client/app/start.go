@@ -19,6 +19,7 @@ import (
 	"github.com/Aralary/vps-monitoring/internal/client/config"
 	"github.com/Aralary/vps-monitoring/internal/client/delivery/cli"
 	"github.com/Aralary/vps-monitoring/internal/client/domain"
+	"github.com/Aralary/vps-monitoring/internal/client/update"
 )
 
 func Start() {
@@ -59,6 +60,12 @@ func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error 
 	}
 	if err != nil {
 		return err
+	}
+	if o.CheckUpdate {
+		return json.NewEncoder(out).Encode(update.Check(ctx))
+	}
+	if o.DownloadUpdate != "" {
+		return json.NewEncoder(out).Encode(update.Download(ctx, o.DownloadUpdate, ""))
 	}
 	if o.NewToken != "" {
 		return generate(o.NewToken)

@@ -31,6 +31,7 @@ class SettingsActivity : SecureActivity() {
                 if (loaded == null) {
                     content.removeAllViews()
                     content.item(label("Не удалось открыть хранилище. Настройки не изменены.", color = peach))
+                    updatePanel()
                     return@runOnUiThread
                 }
                 config = loaded
@@ -77,6 +78,16 @@ class SettingsActivity : SecureActivity() {
             }
         }, top = 22)
         content.item(label("Нажмите на название VPS в виджете, чтобы сменить сервер. Нажмите на показатели, чтобы открыть подробности.", color = muted), top = 16)
+        updatePanel()
+    }
+
+    private fun updatePanel() {
+        content.item(panel().apply {
+            item(label("VPS Monitoring  ·  ${BuildConfig.VERSION_NAME}", 18, bold = true))
+            item(action("Проверить обновления") {
+                startActivity(Intent(this@SettingsActivity, UpdateActivity::class.java))
+            }, top = 12)
+        }, top = 20)
     }
 
     @Suppress("DEPRECATION")

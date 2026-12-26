@@ -13,6 +13,7 @@ namespace VpsMonitor;
 
 public partial class App : Application
 {
+    internal static Version Version { get; } = new(typeof(App).Assembly.GetName().Version!.ToString(3));
     internal Preferences Settings { get; } = Preferences.Load();
     internal Dictionary<string, Server> Servers { get; } = new();
     internal Server? Selected { get; private set; }
@@ -32,6 +33,7 @@ public partial class App : Application
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer networkTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private OnlineWindow? online;
+    private UpdateWindow? updates;
     private CancellationTokenSource? lookup;
     private DateTimeOffset? requestedSample;
     private string? revision;
@@ -246,6 +248,19 @@ public partial class App : Application
 
     internal void ShowMenu() => tray.ShowMenu();
 
+    internal void CheckForUpdates()
+    {
+        if (Exiting) return;
+        CloseOnline();
+        if (updates == null)
+        {
+            updates = new UpdateWindow(this, new UpdateClient(runtime.Name, Version, BundledClient.Home));
+            updates.Closed += (_, _) => updates = null;
+            updates.Show();
+        }
+        updates.Activate();
+    }
+
     internal void SetMonitor(string device)
     {
         Settings.Monitor = device;
@@ -365,6 +380,7 @@ public partial class App : Application
     {
         if (Exiting) return;
         Exiting = true;
+        updates?.Close();
         if (card.IsVisible) Desktop.Remember(card, Settings);
         CloseOnline();
         watch?.Cancel();

@@ -117,9 +117,17 @@ internal sealed class Client(string? configPath, string executable, byte[]? inpu
         return reply ?? new OnlineReply(id, "unavailable", null);
     }
 
-    // Both calls start on the WPF dispatcher. After an await, check cancellation
-    // again before handing a complete line to the UI (the profile may have changed).
-    private async Task RunAsync(string flag, string? value, Action<string> receive, CancellationToken stop)
+    private Task RunAsync(string flag, string? value, Action<string> receive, CancellationToken stop)
+    {
+        List<string> args = configPath == null ? ["-demo"] : ["-config", input == null ? configPath : "-"];
+        args.Add(flag);
+        if (value != null) args.Add(value);
+        return RunProcessAsync(executable, args, input, receive, stop);
+    }
+
+    // Update commands run separately, without any profile, demo or SSH options.
+    internal static async Task RunProcessAsync(string executable, List<string> args, byte[]? input,
+        Action<string> receive, CancellationToken stop)
     {
         stop.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(executable)
@@ -131,15 +139,7 @@ internal sealed class Client(string? configPath, string executable, byte[]? inpu
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8
         };
-        if (configPath == null)
-            start.ArgumentList.Add("-demo");
-        else
-        {
-            start.ArgumentList.Add("-config");
-            start.ArgumentList.Add(input == null ? configPath : "-");
-        }
-        start.ArgumentList.Add(flag);
-        if (value != null) start.ArgumentList.Add(value);
+        foreach (var arg in args) start.ArgumentList.Add(arg);
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException();
         using var registration = stop.Register(() => Stop(process));

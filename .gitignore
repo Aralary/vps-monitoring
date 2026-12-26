@@ -28,6 +28,7 @@ credentials/
 .ssh/
 *.pem
 *.key
+*.seed
 *.pfx
 *.p12
 *.ppk

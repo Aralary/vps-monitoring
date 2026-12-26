@@ -20,6 +20,7 @@ const string Private = """
     """;
 
 // The same headless executable can stand in for the Go process offline.
+if (UpdateChecks.TryReply(args)) return;
 if (args is ["-demo", var flag, var value])
 {
     Console.OutputEncoding = new UTF8Encoding(false);
@@ -137,6 +138,7 @@ async Task ProcessCheck(string executable, bool slow)
 }
 
 var self = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Checks.exe" : "Checks");
+await UpdateChecks.RunAsync(self);
 await ProcessCheck(self, slow: false);
 await ProcessCheck(self, slow: true);
 Console.WriteLine("OK  JSONL, display, history, isolation, client cancellation, private channel");

@@ -11,9 +11,11 @@ android {
         applicationId = "app.vpsmonitor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 1_000_001
+        versionName = "1.0.1"
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -29,6 +31,7 @@ kotlin {
 
 dependencies {
     implementation(files("libs/monitor.aar"))
+    implementation("androidx.core:core:1.16.0")
     implementation("androidx.work:work-runtime:2.10.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250107")
