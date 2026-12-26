@@ -1,0 +1,23 @@
+<Window x:Class="VpsMonitor.BarWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="VPS Monitoring" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+    Topmost="True" Background="#111F34" Foreground="#F6F8FF" FontFamily="Segoe UI" FontSize="15"
+    Width="480" Height="40" UseLayoutRounding="True">
+  <Border BorderBrush="{StaticResource Rule}" BorderThickness="0,1">
+    <DockPanel>
+      <Button x:Name="Demo" Click="ChooseConfig" Content="Демо" ToolTip="Выбрать конфигурацию"
+              Margin="4,0,0,0" Foreground="{StaticResource Muted}" FontSize="12"/>
+      <Button DockPanel.Dock="Right" Click="Menu" Style="{StaticResource Icon}" Content="&#xE712;"
+              ToolTip="Меню" AutomationProperties.Name="Меню"/>
+      <Button x:Name="Right" DockPanel.Dock="Right" Click="ScrollRight" Content="›" FontSize="18"
+              ToolTip="Вправо" Visibility="Collapsed"/>
+      <Button x:Name="LeftButton" Click="ScrollLeft" Content="‹" FontSize="18"
+              ToolTip="Влево" Visibility="Collapsed"/>
+      <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden"
+                    ScrollChanged="OnScroll" PreviewMouseWheel="Wheel" HorizontalContentAlignment="Center">
+        <StackPanel x:Name="Items" Orientation="Horizontal" HorizontalAlignment="Center"/>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>

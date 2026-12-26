@@ -1,0 +1,100 @@
+<Window x:Class="VpsMonitor.CardWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:VpsMonitor"
+    Title="VPS Monitoring" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+    Background="Transparent" Foreground="#F4F7FF" FontFamily="Segoe UI" FontSize="15"
+    Width="466" SizeToContent="Height" MaxHeight="600" WindowStartupLocation="CenterScreen"
+    UseLayoutRounding="True" PreviewKeyDown="KeyPressed">
+  <Border Style="{StaticResource Panel}">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top">
+        <DockPanel Background="Transparent" MouseLeftButtonDown="Drag" ToolTipService.ShowDuration="4500">
+          <Border Width="44" Height="44" Background="#19434B" CornerRadius="13" Margin="0,0,6,0"
+                  Cursor="SizeAll" ToolTip="Перетащить карточку">
+            <Path Stroke="{StaticResource Mint}" StrokeThickness="2.4" StrokeLineJoin="Round"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,11 L6,11 10,1 16,21 20,11 26,11"/>
+          </Border>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="Pin" Click="TogglePin" Style="{StaticResource Icon}" ToolTip="Поверх окон" AutomationProperties.Name="Поверх окон"/>
+            <Button Click="Menu" Style="{StaticResource Icon}" Content="&#xE712;" ToolTip="Меню" AutomationProperties.Name="Меню"/>
+            <Button Click="HideCard" Style="{StaticResource Icon}" Content="&#xE711;" ToolTip="Скрыть карточку" AutomationProperties.Name="Скрыть карточку"/>
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center">
+            <Button Click="PickServer" HorizontalAlignment="Left" Padding="6,0" ToolTip="Выбрать сервер">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                           FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ServerName" Text="VPS Monitoring" FontWeight="SemiBold" FontSize="21" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+            </Button>
+            <StackPanel Margin="7,3,0,0" Orientation="Horizontal">
+              <TextBlock x:Name="Status" FontSize="13"/>
+              <TextBlock x:Name="SampleTime" Margin="12,0,0,0" Style="{StaticResource Hint}" ToolTip="Последний замер по местному времени"/>
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+        <Border Style="{StaticResource Line}"/>
+      </StackPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <DockPanel x:Name="Demo" Background="#1E3352" Margin="0,0,0,12">
+            <TextBlock Margin="10,0" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Text="Демонстрация"/>
+            <Button HorizontalAlignment="Right" FontSize="13" Click="ChooseConfig" Foreground="{StaticResource Mint}"
+                    Content="Выбрать конфигурацию…"/>
+          </DockPanel>
+          <DockPanel x:Name="Problem" Margin="0,0,0,12" Visibility="Collapsed">
+            <Button DockPanel.Dock="Right" Content="Повторить" Click="Retry" Background="#1F3C54" Margin="8,0,0,0"/>
+            <TextBlock x:Name="Explanation" Foreground="{StaticResource Warn}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,17,0">
+              <TextBlock Style="{StaticResource Hint}" Text="CPU"/>
+              <DockPanel Margin="0,1,0,6">
+                <TextBlock x:Name="CpuText" Style="{StaticResource Value}"/>
+                <TextBlock HorizontalAlignment="Right" Margin="5,0,0,4" Style="{StaticResource Hint}" Text="5 мин" VerticalAlignment="Bottom"/>
+              </DockPanel>
+              <local:Chart x:Name="Cpu" Height="56" Stroke="{StaticResource Mint}" Percentage="True" ClipToBounds="True"/>
+            </StackPanel>
+            <Border Grid.Column="1" Background="{StaticResource Rule}"/>
+            <StackPanel Grid.Column="2" Margin="17,0,0,0">
+              <TextBlock Style="{StaticResource Hint}" Text="RAM"/>
+              <DockPanel Margin="0,1,0,6">
+                <TextBlock x:Name="RamText" Style="{StaticResource Value}"/>
+                <TextBlock x:Name="SizeText" HorizontalAlignment="Right" Margin="5,0,0,4" Style="{StaticResource Hint}" VerticalAlignment="Bottom"/>
+              </DockPanel>
+              <local:Chart x:Name="Ram" Height="56" Stroke="{StaticResource Lilac}" Percentage="True" ClipToBounds="True"/>
+            </StackPanel>
+          </Grid>
+          <Border Style="{StaticResource Line}"/>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition/><ColumnDefinition Width="1"/><ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,17,0">
+              <TextBlock Style="{StaticResource Hint}"><Run Foreground="{StaticResource Mint}" Text="↓  " FontSize="19"/>Приём</TextBlock>
+              <TextBlock x:Name="Rx" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <Border Grid.Column="1" Background="{StaticResource Rule}"/>
+            <StackPanel Grid.Column="2" Margin="17,0,0,0">
+              <TextBlock Style="{StaticResource Hint}"><Run Foreground="{StaticResource Lilac}" Text="↑  " FontSize="19"/>Передача</TextBlock>
+              <TextBlock x:Name="Tx" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="Interface" Margin="0,6,0,0" Style="{StaticResource Hint}"/>
+          <Border Margin="0,13,0,0" Background="#1B304C" CornerRadius="13" Padding="14,9,10,9">
+            <DockPanel>
+              <TextBlock Text="Xray" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,20,0"/>
+              <TextBlock x:Name="Tcp" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+              <Button x:Name="Online" Background="#1B454F" Foreground="{StaticResource Mint}" Padding="15,8"
+                      HorizontalAlignment="Right" MinWidth="155" ToolTip="Кто онлайн" Click="OpenOnline"/>
+            </DockPanel>
+          </Border>
+          <StackPanel x:Name="Rows" Margin="0,5,0,0"/>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>
