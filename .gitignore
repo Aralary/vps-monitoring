@@ -7,6 +7,9 @@
 *.private.*
 *.secret.*
 config.json
+/configs/*.json
+!/configs/vps-agent.example.json
+!/configs/vps-agent.demo.json
 servers.json
 accounts.json
 aliases.json
@@ -34,3 +37,11 @@ diagnostics/
 *.log
 *.sqlite*
 *.db
+
+# Local Go build output
+/.cache/
+/bin/
+/vps-agent
+/vps-agent.exe
+*.test
+*.test.exe

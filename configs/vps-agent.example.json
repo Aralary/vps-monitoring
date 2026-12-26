@@ -1,0 +1,7 @@
+{
+  "once": false,
+  "count": 0,
+  "interval": "2s",
+  "timeout": "1s",
+  "shutdown_timeout": "5s"
+}
