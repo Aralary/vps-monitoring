@@ -23,7 +23,7 @@ func Parse(args []string, help io.Writer) (Options, error) {
 	var o Options
 	f := flag.NewFlagSet("vps-client", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
-	f.StringVar(&o.ConfigPath, "config", "", "приватный файл серверов")
+	f.StringVar(&o.ConfigPath, "config", "", "приватный файл серверов или - для чтения JSON из stdin до EOF")
 	f.BoolVar(&o.Demo, "demo", false, "два вымышленных сервера без сетевых запросов")
 	f.BoolVar(&o.Once, "once", false, "получить один снимок каждой VPS")
 	f.DurationVar(&o.Interval, "interval", 5*time.Second, "интервал опроса")

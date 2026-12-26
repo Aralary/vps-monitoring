@@ -19,12 +19,13 @@ public partial class App : Application
     internal Screen Monitor => Screen.AllScreens.FirstOrDefault(m => m.DeviceName == Settings.Monitor)
         ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
     internal bool Exiting { get; private set; }
-    internal bool IsDemo => client.IsDemo;
+    internal bool IsDemo => session?.Client.IsDemo == true;
 
     private CardWindow card = null!;
     private BarWindow bar = null!;
     private Tray tray = null!;
-    private Client client = new(null);
+    private FileStream runtime = null!;
+    private DesktopSession? session;
     private CancellationTokenSource? watch;
     private string? error;
     private bool TrayOnly => !card.IsVisible && !bar.IsVisible;
@@ -35,12 +36,31 @@ public partial class App : Application
     private DateTimeOffset? requestedSample;
     private string? revision;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args is not ([] or ["-demo"] or ["-config", _]))
+        bool check = e.Args is ["-check"] or ["-check", "-demo"];
+        if (!check && e.Args is not ([] or ["-demo"] or ["-config", _]))
         {
             MessageBox.Show("Укажите -demo или -config и путь к файлу клиента.", "VPS Monitoring");
+            Shutdown(1);
+            return;
+        }
+        try
+        {
+            runtime = BundledClient.Open();
+            if (check)
+            {
+                bool demo = e.Args.Length == 2;
+                using var probe = demo ? new DesktopSession(runtime.Name, null) : DesktopSession.Default(runtime.Name);
+                bool ok = probe.Client.IsDemo == demo && await probe.CheckAsync();
+                Shutdown(ok ? 0 : 1);
+                return;
+            }
+        }
+        catch (Exception ex) when (Client.IsClientError(ex))
+        {
+            if (!check) MessageBox.Show("Не удалось подготовить встроенный клиент. Проверьте права на папку приложения.", "VPS Monitoring");
             Shutdown(1);
             return;
         }
@@ -63,15 +83,29 @@ public partial class App : Application
         if (Settings.ShowBar) Dock();
         card.Show();
         Desktop.Fit(card, Settings.Left, Settings.Top);
-        SwitchTo(e.Args.Length == 2 ? e.Args[1] : null);
+        SwitchTo(e.Args.Length == 2 ? e.Args[1] : null, useDefault: e.Args.Length == 0);
     }
 
-    internal void SwitchTo(string? configPath)
+    internal void SwitchTo(string? configPath, bool useDefault = false)
     {
-        client = new Client(configPath);
+        CloseOnline();
+        watch?.Cancel();
+        watch = null;
+        session?.Dispose();
+        session = null;
         revision = null;
         Servers.Clear();
         Selected = null;
+        try
+        {
+            session = useDefault ? DesktopSession.Default(runtime.Name) : new DesktopSession(runtime.Name, configPath);
+        }
+        catch (Exception ex) when (Client.IsClientError(ex))
+        {
+            error = "Проверьте приватный профиль и Windows OpenSSH. Затем нажмите «Обновить сейчас».";
+            Repaint();
+            return;
+        }
         Retry();
     }
 
@@ -95,24 +129,29 @@ public partial class App : Application
     internal async void Retry()
     {
         if (Exiting) return;
+        if (session == null) { SwitchTo(null, useDefault: true); return; }
+        var current = session;
         CloseOnline();
         watch?.Cancel();
-        using var session = new CancellationTokenSource();
-        watch = session;
+        using var operation = new CancellationTokenSource();
+        watch = operation;
         error = null;
         Repaint();
         try
         {
-            await client.WatchAsync(TrayOnly, Accept, session.Token);
+            await current.WatchAsync(TrayOnly, Accept, operation.Token);
         }
         catch (Exception e) when (Client.IsClientError(e)) { }
-        if (session.IsCancellationRequested) return;
+        if (operation.IsCancellationRequested) return;
         watch = null;
         CloseOnline();
+        if (current.UsesSsh)
+        {
+            current.Dispose();
+            session = null;
+        }
         foreach (var s in Servers.Values) s.Fail("stopped");
-        error = File.Exists(Path.Combine(AppContext.BaseDirectory, "vps-client.exe"))
-            ? "Клиент завершил работу. Проверьте конфигурацию."
-            : "Положите vps-client.exe рядом с VpsMonitor.exe.";
+        error = "Клиент завершил работу. Проверьте конфигурацию.";
         Repaint();
     }
 
@@ -158,6 +197,7 @@ public partial class App : Application
         {
             hint = s.Status switch
             {
+                "offline" when session?.UsesSsh == true => "Проверьте SSH и VPN. Подключение повторится автоматически.",
                 "offline" when Servers.Values.All(server => server.Status == "offline") => "Проверьте сеть или VPN.",
                 "offline" => "Сервер не ответил вовремя.",
                 "auth" or "forbidden" => "Проверьте права доступа и конфигурацию клиента.",
@@ -255,7 +295,8 @@ public partial class App : Application
 
     private async void UpdateOnline()
     {
-        if (online == null || Selected == null) return;
+        if (online == null || Selected == null || session == null) return;
+        var client = session.Client;
         var server = Selected;
         if (server.Current?.Xray is not { AccountsSampledAt: { } sample, OnlineAccounts: { } count })
         {
@@ -316,6 +357,7 @@ public partial class App : Application
         if (card.IsVisible) Desktop.Remember(card, Settings);
         CloseOnline();
         watch?.Cancel();
+        watch = null;
         bar.Bar.Release();
         Settings.Save();
         Shutdown();
@@ -335,6 +377,10 @@ public partial class App : Application
         NetworkChange.NetworkAddressChanged -= AddressChanged;
         timer.Stop();
         networkTimer.Stop();
+        watch?.Cancel();
+        lookup?.Cancel();
+        session?.Dispose();
+        runtime?.Dispose();
         tray?.Dispose();
         base.OnExit(e);
     }

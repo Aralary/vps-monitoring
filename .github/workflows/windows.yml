@@ -54,27 +54,23 @@ jobs:
           --self-contained true -warnaserror -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
           -p:DebugSymbols=false -o bin/windows
-      - name: Build the Windows Go client
-        env:
-          CGO_ENABLED: '0'
-          GOARCH: amd64
-        run: go build -trimpath -o bin/windows/vps-client.exe ./cmd/vps-client
       - name: Test the desktop data model and client processes in demo mode
         run: >-
           dotnet run --project apps/windows/tests/Checks.csproj -c Release
-          -- --client (Resolve-Path .\bin\windows\vps-client.exe).Path
-      - name: Check portable package contents
+          -- --client (Resolve-Path .\apps\windows\obj\vps-client.exe).Path
+      - name: Run the single-file build without a companion executable
         run: |
-          $files = (Get-ChildItem -LiteralPath bin/windows -Force).Name
-          if ($files.Count -ne 2 -or $files -notcontains 'VpsMonitor.exe' -or $files -notcontains 'vps-client.exe') {
+          $files = @(Get-ChildItem -LiteralPath bin/windows -Force)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'VpsMonitor.exe') {
             throw 'Unexpected Windows package contents'
           }
+          $app = Start-Process -FilePath $files[0].FullName -ArgumentList '-check','-demo' -WindowStyle Hidden -PassThru
+          if (!$app.WaitForExit(30000)) { $app.Kill(); throw 'Check timed out' }
+          if ($app.ExitCode -ne 0) { throw 'Embedded client failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vps-monitoring-windows-x64
-          path: |
-            bin/windows/VpsMonitor.exe
-            bin/windows/vps-client.exe
+          path: bin/windows/VpsMonitor.exe
           if-no-files-found: error
           retention-days: 7
       - name: Compile the per-user installer with Inno Setup

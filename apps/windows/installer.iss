@@ -23,7 +23,6 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Files]
 Source: "..\..\bin\windows\VpsMonitor.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\bin\windows\vps-client.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\VPS Monitoring"; Filename: "{app}\VpsMonitor.exe"

@@ -90,9 +90,16 @@ internal static class Protocol
     }
 }
 
-internal sealed class Client(string? configPath, string? executable = null)
+internal sealed class Client(string? configPath, string executable, byte[]? input = null)
 {
     public bool IsDemo => configPath == null;
+
+    public async Task<List<Update>> OnceAsync(CancellationToken stop)
+    {
+        List<Update> updates = [];
+        await RunAsync("-once", null, line => updates.Add(Protocol.ReadUpdate(line)), stop);
+        return updates;
+    }
 
     public Task WatchAsync(bool trayOnly, Action<Update> onUpdate, CancellationToken stop) =>
         RunAsync("-interval", trayOnly ? "30s" : "5s", line => onUpdate(Protocol.ReadUpdate(line)), stop);
@@ -112,13 +119,14 @@ internal sealed class Client(string? configPath, string? executable = null)
 
     // Both calls start on the WPF dispatcher. After an await, check cancellation
     // again before handing a complete line to the UI (the profile may have changed).
-    private async Task RunAsync(string flag, string value, Action<string> receive, CancellationToken stop)
+    private async Task RunAsync(string flag, string? value, Action<string> receive, CancellationToken stop)
     {
         stop.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(executable ?? Path.Combine(AppContext.BaseDirectory, "vps-client.exe"))
+        var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            RedirectStandardInput = input != null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8
@@ -128,16 +136,21 @@ internal sealed class Client(string? configPath, string? executable = null)
         else
         {
             start.ArgumentList.Add("-config");
-            start.ArgumentList.Add(configPath);
+            start.ArgumentList.Add(input == null ? configPath : "-");
         }
         start.ArgumentList.Add(flag);
-        start.ArgumentList.Add(value);
+        if (value != null) start.ArgumentList.Add(value);
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException();
         using var registration = stop.Register(() => Stop(process));
         try
         {
             var discard = process.StandardError.BaseStream.CopyToAsync(Stream.Null, stop);
+            if (input != null)
+            {
+                await process.StandardInput.BaseStream.WriteAsync(input, stop);
+                process.StandardInput.Close();
+            }
             while (await process.StandardOutput.ReadLineAsync(stop) is { } line)
             {
                 stop.ThrowIfCancellationRequested();
@@ -165,5 +178,6 @@ internal sealed class Client(string? configPath, string? executable = null)
     }
 
     public static bool IsClientError(Exception e) =>
-        e is Win32Exception or InvalidOperationException or IOException or JsonException or OperationCanceledException;
+        e is Win32Exception or InvalidOperationException or IOException or InvalidDataException or
+            UnauthorizedAccessException or ArgumentException or JsonException or OperationCanceledException;
 }
