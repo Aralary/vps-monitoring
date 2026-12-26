@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VPS Monitoring</string>
+    <string name="refresh">Обновить</string>
+    <string name="widget_description">Загрузка, трафик и Xray одной VPS. Нажмите для подробностей.</string>
+    <style name="MonitorTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B1520</item>
+        <item name="android:colorAccent">#78F5D6</item>
+        <item name="android:navigationBarColor">#0B1520</item>
+        <item name="android:statusBarColor">#0B1520</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="WidgetText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#C5D5E7</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="WidgetColumn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+</resources>
