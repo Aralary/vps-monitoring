@@ -48,6 +48,10 @@ func bestRoute(ctx context.Context, root fs.FS, path string) string {
 				continue
 			}
 			name, flags, metric = fields[0], fields[3], fields[6]
+			// Linux prints "*" for a route without an output device.
+			if name == "*" {
+				continue
+			}
 		} else {
 			// Ignore destinations and source-specific routes with a prefix.
 			const zero = "00000000000000000000000000000000"

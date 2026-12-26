@@ -10,6 +10,65 @@ import (
 
 func file(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text + "\n")} }
 
+type hookedFS struct {
+	fstest.MapFS
+	before func(string)
+}
+
+func (f hookedFS) ReadFile(name string) ([]byte, error) {
+	f.before(name)
+	return f.MapFS.ReadFile(name)
+}
+
+func TestIdentityAndCounterTiming(t *testing.T) {
+	const dir = "sys/class/net/demo0/"
+	const rx, tx, index = dir + "statistics/rx_bytes", dir + "statistics/tx_bytes", dir + "ifindex"
+	files := fstest.MapFS{
+		rx: file("100"), tx: file("500"), index: file("4"), dir + "operstate": file("up"),
+	}
+	start := time.Unix(100, 0)
+	now := start
+	s := New("demo0")
+	s.now = func() time.Time { return now }
+	read := func() (in, out *float64) {
+		t.Helper()
+		n, err := s.Read(t.Context())
+		if err != nil || n.State != "up" {
+			t.Fatal("expected interface state")
+		}
+		return n.RXBytesPerSec, n.TXBytesPerSec
+	}
+	s.root = hookedFS{files, func(path string) {
+		if path == tx {
+			now = now.Add(900 * time.Millisecond)
+		}
+	}}
+	read()
+	s.root = files
+	now = start.Add(time.Second)
+	files[rx], files[tx] = file("1100"), file("600")
+	if in, out := read(); in == nil || *in != 1000 || out == nil || *out != 1000 {
+		t.Fatal("rates must use the elapsed time of each counter")
+	}
+	s.root = hookedFS{files, func(path string) {
+		if path == rx {
+			files[index] = file("5")
+		}
+	}}
+	now = now.Add(time.Second)
+	if in, out := read(); in != nil || out != nil {
+		t.Fatal("used mixed readings across a device replacement")
+	}
+	s.root = files
+	delete(files, index)
+	for range 2 {
+		now = now.Add(time.Second)
+		if in, out := read(); in != nil || out != nil {
+			t.Fatal("computed a rate without an interface index")
+		}
+	}
+}
+
 func TestDefaultInterface(t *testing.T) {
 	const zero = "00000000000000000000000000000000"
 	files := fstest.MapFS{
@@ -28,6 +87,10 @@ equal 00000000 00000000 0001 0 0 20 00000000 0 0 0`),
 	}
 	if got := defaultInterface(t.Context(), files); got != "fast" {
 		t.Fatalf("default IPv4 interface = %q", got)
+	}
+	files[ipv4Routes] = file("* 00000000 00000000 0001 0 0 0 00000000 0 0 0")
+	if got := defaultInterface(t.Context(), files); got != "demo6" {
+		t.Fatalf("route without a device shadowed IPv6: %q", got)
 	}
 	delete(files, ipv4Routes)
 	if got := defaultInterface(t.Context(), files); got != "demo6" {
@@ -90,6 +153,7 @@ func TestCounterRatesAndRecovery(t *testing.T) {
 func TestChangesAndGapsRequireFreshCounters(t *testing.T) {
 	files := fstest.MapFS{}
 	for _, name := range []string{"demoA", "demoB"} {
+		files["sys/class/net/"+name+"/ifindex"] = file("3")
 		files["sys/class/net/"+name+"/statistics/rx_bytes"] = file("50")
 	}
 	now := time.Unix(100, 0)

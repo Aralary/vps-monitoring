@@ -14,9 +14,14 @@ import (
 )
 
 type sample struct {
-	name, index string
-	at          time.Time
-	rx, tx      *uint64
+	name   string
+	index  uint64
+	rx, tx *counter
+}
+
+type counter struct {
+	bytes uint64
+	at    time.Time
 }
 
 // Source tracks consecutive samples for one interface. Read calls must be serial.
@@ -53,6 +58,7 @@ func (s *Source) Read(ctx context.Context) (*domain.Network, error) {
 	}
 
 	dir := "sys/class/net/" + name + "/"
+	index := s.index(dir)
 	state := s.read(dir + "operstate")
 	switch state {
 	case "unknown", "notpresent", "down", "lowerlayerdown", "testing", "dormant", "up":
@@ -61,10 +67,13 @@ func (s *Source) Read(ctx context.Context) (*domain.Network, error) {
 	}
 	next := sample{
 		name:  name,
-		index: s.read(dir + "ifindex"),
+		index: index,
 		rx:    s.counter(dir + "statistics/rx_bytes"),
 		tx:    s.counter(dir + "statistics/tx_bytes"),
-		at:    s.now(),
+	}
+	// A replacement between sysfs reads makes both counters ambiguous.
+	if index == 0 || s.index(dir) != index {
+		next = sample{}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -75,10 +84,9 @@ func (s *Source) Read(ctx context.Context) (*domain.Network, error) {
 	s.last = next
 	result := &domain.Network{Interface: name, State: state}
 	// The same interface name may have been reused after a device was removed.
-	if prev.name == name && prev.index == next.index && next.at.After(prev.at) {
-		seconds := next.at.Sub(prev.at).Seconds()
-		result.RXBytesPerSec = rate(prev.rx, next.rx, seconds)
-		result.TXBytesPerSec = rate(prev.tx, next.tx, seconds)
+	if next.index != 0 && prev.name == name && prev.index == next.index {
+		result.RXBytesPerSec = rate(prev.rx, next.rx)
+		result.TXBytesPerSec = rate(prev.tx, next.tx)
 	}
 	return result, nil
 }
@@ -91,18 +99,26 @@ func (s *Source) read(path string) string {
 	return strings.TrimSpace(string(data))
 }
 
-func (s *Source) counter(path string) *uint64 {
+func (s *Source) index(dir string) uint64 {
+	v, err := strconv.ParseUint(s.read(dir+"ifindex"), 10, 31)
+	if err != nil {
+		return 0
+	}
+	return v
+}
+
+func (s *Source) counter(path string) *counter {
 	value, err := strconv.ParseUint(s.read(path), 10, 64)
 	if err != nil {
 		return nil
 	}
-	return &value
+	return &counter{bytes: value, at: s.now()}
 }
 
-func rate(before, after *uint64, seconds float64) *float64 {
-	if before == nil || after == nil || *after < *before {
+func rate(before, after *counter) *float64 {
+	if before == nil || after == nil || after.bytes < before.bytes || !after.at.After(before.at) {
 		return nil
 	}
-	v := float64(*after-*before) / seconds
+	v := float64(after.bytes-before.bytes) / after.at.Sub(before.at).Seconds()
 	return &v
 }
