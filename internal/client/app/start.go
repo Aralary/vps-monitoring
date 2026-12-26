@@ -66,7 +66,10 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 			return config.ErrConfig
 		}
 	}
-	c, err := Open(file, o.Demo)
+	// Tie separate desktop requests to the same settings, even if a file is
+	// replaced while an older streaming process is still running.
+	hash := sha256.New()
+	c, err := Open(io.TeeReader(file, hash), o.Demo)
 	if file != nil {
 		file.Close()
 	}
@@ -74,9 +77,17 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	defer c.Close()
+	revision := "demo"
+	if !o.Demo {
+		revision = hex.EncodeToString(hash.Sum(nil)[:16])
+	}
 	encoder := json.NewEncoder(out)
 	write := func(result domain.Result) error {
-		if encoder.Encode(result) != nil {
+		frame := struct {
+			domain.Result
+			Revision string `json:"revision"`
+		}{result, revision}
+		if encoder.Encode(frame) != nil {
 			return errors.New("не удалось передать результат")
 		}
 		return nil
