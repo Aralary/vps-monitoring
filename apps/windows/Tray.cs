@@ -15,6 +15,9 @@ internal sealed class Tray : IDisposable
     private readonly Icon normal = Pulse(Color.FromArgb(114, 239, 211));
     private readonly Icon warning = Pulse(Color.FromArgb(255, 170, 105));
     private readonly Icon waiting = Pulse(Color.FromArgb(190, 208, 235));
+    private Icon? badge;
+    private string? badgeText;
+    private bool badgeWarning;
     private readonly ContextMenuStrip menu = new();
     private readonly NotifyIcon icon;
     private readonly App app;
@@ -40,6 +43,37 @@ internal sealed class Tray : IDisposable
         graphics.FillEllipse(background, 0, 0, 32, 32);
         using var pen = new Pen(color, 3) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
         graphics.DrawLines(pen, new Point[] { new(4, 16), new(10, 16), new(14, 6), new(19, 26), new(23, 16), new(28, 16) });
+        return CopyIcon(bitmap);
+    }
+
+    internal static Icon CpuIcon(string text, bool warn)
+    {
+        using var bitmap = new Bitmap(32, 32);
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var background = new SolidBrush(warn ? Color.FromArgb(255, 170, 105) : Color.FromArgb(114, 239, 211));
+        using var tile = new GraphicsPath();
+        tile.AddRoundedRectangle(new Rectangle(0, 0, 32, 32), new Size(6, 6));
+        graphics.FillPath(background, tile);
+
+        // Fit the actual glyphs, including "<1" and "100", to the tiny tray tile.
+        using var font = new FontFamily("Segoe UI");
+        using var digits = new GraphicsPath();
+        using var format = StringFormat.GenericTypographic;
+        digits.AddString(text, font, (int)FontStyle.Bold, 24, Point.Empty, format);
+        var box = digits.GetBounds();
+        float sx = Math.Min(28 / box.Width, 20 / box.Height);
+        float sy = Math.Min(20 / box.Height, sx * 1.65f);
+        using var transform = new Matrix(sx, 0, 0, sy,
+            16 - (box.Left + box.Width / 2) * sx, 16 - (box.Top + box.Height / 2) * sy);
+        digits.Transform(transform);
+        using var ink = new SolidBrush(Color.FromArgb(10, 28, 47));
+        graphics.FillPath(ink, digits);
+        return CopyIcon(bitmap);
+    }
+
+    private static Icon CopyIcon(Bitmap bitmap)
+    {
         var handle = bitmap.GetHicon();
         try { return (Icon)Icon.FromHandle(handle).Clone(); }
         finally { DestroyIcon(handle); }
@@ -51,6 +85,11 @@ internal sealed class Tray : IDisposable
     {
         foreach (var item in menu.Items.Cast<ToolStripItem>().ToArray()) item.Dispose();
         menu.Items.Add("Открыть карточку", null, (_, _) => app.ShowCard());
+        menu.Items.Add(new ToolStripMenuItem("Метрики на панели задач", null, (_, _) =>
+        {
+            app.Settings.ShowTaskbarMetrics = !app.Settings.ShowTaskbarMetrics;
+            app.Repaint();
+        }) { Checked = app.Settings.ShowTaskbarMetrics });
         menu.Items.Add(new ToolStripMenuItem("Нижняя панель", null, (_, _) => app.ToggleBar())
             { Checked = app.Settings.ShowBar });
         var monitors = new ToolStripMenuItem("Монитор для панели");
@@ -71,12 +110,25 @@ internal sealed class Tray : IDisposable
         menu.Items.Add("Выход", null, (_, _) => app.Quit());
     }
 
-    public void Update(string? error)
+    public void Update(string? error, string? cpuBadge)
     {
         var servers = app.Servers.Values;
-        icon.Icon = error != null || servers.Any(s => s.Status != "ok") ? warning : servers.Count > 0 ? normal : waiting;
+        bool warn = error != null || servers.Any(s => s.Status != "ok");
+        var fallback = warn ? warning : servers.Count > 0 ? normal : waiting;
+        if (cpuBadge != badgeText || cpuBadge != null && warn != badgeWarning)
+        {
+            var old = badge;
+            badge = cpuBadge == null ? null : CpuIcon(cpuBadge, warn);
+            badgeText = cpuBadge;
+            badgeWarning = warn;
+            icon.Icon = badge ?? fallback;
+            old?.Dispose();
+        }
+        else if (badge == null && icon.Icon != fallback)
+            icon.Icon = fallback;
         var title = app.IsDemo ? "VPS Monitoring · Демо" : "VPS Monitoring";
-        string summary = error ?? string.Join("\n", servers.OrderBy(s => s.Name).Select(s => s.Current is { } m
+        string summary = error ?? string.Join("\n", servers.OrderByDescending(s => s == app.Selected)
+            .ThenBy(s => s.Name).Select(s => s.Current is { } m
             ? $"{s.Name} · CPU {Display.Percent(m.CpuPercent)} · RAM {Display.Percent(m.Memory?.UsedPercent)} · {Display.Number(m.Xray?.OnlineAccounts)} онлайн"
             : $"{s.Name} · {Display.Status(s.Status)} · {Display.Time(s.LastSample)}"));
         string text = (title + "\n" + summary).Trim();
@@ -87,6 +139,7 @@ internal sealed class Tray : IDisposable
     {
         icon.Visible = false;
         icon.Dispose();
+        badge?.Dispose();
         menu.Dispose();
         normal.Dispose();
         warning.Dispose();

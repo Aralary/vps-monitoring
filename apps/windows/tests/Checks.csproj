@@ -9,5 +9,6 @@
     <Compile Include="../Client.cs" />
     <Compile Include="../Monitoring.cs" />
     <Compile Include="../Preferences.cs" />
+    <Compile Include="../Taskbar.cs" />
   </ItemGroup>
 </Project>

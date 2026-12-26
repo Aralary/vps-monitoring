@@ -13,7 +13,7 @@ import (
 type Reader struct{}
 
 func Servers() []domain.Server {
-	return []domain.Server{{ID: "alpha", Name: "Альфа"}, {ID: "beta", Name: "Бета"}}
+	return []domain.Server{{ID: "alpha", Name: "Fin-VPS"}, {ID: "beta", Name: "Neth-VPS"}}
 }
 func ptr[T any](v T) *T { return &v }
 func (Reader) Read(_ context.Context, s domain.Server, online bool) domain.Result {
