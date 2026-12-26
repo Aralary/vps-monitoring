@@ -42,8 +42,8 @@ func TestSnapshots(t *testing.T) {
 				if (cfg.Once || cfg.Count > 0) && ctx.Err() != nil {
 					t.Fatal("bounded collection did not exit on its own")
 				}
-				if bytes.Count(out.Bytes(), []byte("\n")) != tt.want {
-					t.Fatalf("want %d JSON lines, got %q", tt.want, out.String())
+				if got := bytes.Count(out.Bytes(), []byte("\n")); got != tt.want {
+					t.Fatalf("want %d JSON lines, got %d", tt.want, got)
 				}
 				for line := range strings.Lines(out.String()) {
 					checkSnapshot(t, line)
@@ -89,7 +89,7 @@ func TestCanceledBeforeStart(t *testing.T) {
 		cfg := config.Config{Once: once, Interval: time.Second, Timeout: time.Second, ShutdownTimeout: time.Second}
 		var out bytes.Buffer
 		if err := app.Run(ctx, cfg, &out); err != nil || out.Len() != 0 {
-			t.Errorf("once %t: stdout %q, error %v", once, out.String(), err)
+			t.Errorf("once %t: %d bytes on stdout, error %v", once, out.Len(), err)
 		}
 	}
 }
