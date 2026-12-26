@@ -38,5 +38,9 @@ jobs:
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/vps-agent ./cmd/vps-agent
           ./bin/vps-agent -config configs/vps-agent.example.json -once
+      - name: Check that the demo config produces three snapshots and exits
+        run: |
+          timeout 15s ./bin/vps-agent -config configs/vps-agent.demo.json > bin/demo.jsonl
+          test "$(wc -l < bin/demo.jsonl)" -eq 3
       - name: Check shutdown signals and closed or blocked output pipes
         run: python3 .github/scripts/check_shutdown.py

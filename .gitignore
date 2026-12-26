@@ -9,6 +9,7 @@
 config.json
 /configs/*.json
 !/configs/vps-agent.example.json
+!/configs/vps-agent.demo.json
 servers.json
 accounts.json
 aliases.json
