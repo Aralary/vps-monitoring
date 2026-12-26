@@ -211,6 +211,8 @@ SSH нужен для администрирования и диагностик
 
 Реализации находятся в [apps/windows](../apps/windows), [apps/gnome](../apps/gnome) и [apps/android](../apps/android). Описание сборок и порядок проверки приведены в [инструкции](builds.md).
 
+В [README](../README.md) показаны текущие интерфейсы. Для сравнения сохранили первые макеты [Windows 11](mockups/windows-11.png), [Fedora GNOME](mockups/fedora-gnome.png) и [Android](mockups/android.png).
+
 | Платформа | Предлагаемый интерфейс | Обновление |
 | --- | --- | --- |
 | Windows | Строка у нижнего края экрана, карточка на [WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/) и значок в трее | Раз в 5 секунд при открытой строке или карточке, реже в трее. График за последние 5 минут из локальных замеров |

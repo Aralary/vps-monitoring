@@ -1,6 +1,10 @@
 # VPS Monitoring для Android
 
-Один APK для Android 8.0 и новее. Экран подробностей написан на Kotlin, виджет домашнего экрана использует [RemoteViews](https://developer.android.com/develop/ui/views/appwidgets/overview). В приложение встроен [Go-клиент](../../mobile) через `gomobile bind`. [Макет](../../docs/mockups/android.png) показывает расположение основных показателей.
+Один APK для Android 8.0 и новее. Экран подробностей написан на Kotlin, виджет домашнего экрана использует [RemoteViews](https://developer.android.com/develop/ui/views/appwidgets/overview). В приложение встроен [Go-клиент](../../mobile) через `gomobile bind`.
+
+<p align="center">
+  <img src="../../docs/screenshots/android.png" width="385" alt="Макет домашнего экрана Android. Виджеты Fin-VPS и Neth-VPS показывают загрузку CPU и памяти, скорость сети и статистику Xray.">
+</p>
 
 Значок приложения с бирюзовой линией пульса подстраивается под форму значков лаунчера, включая круглую. На Android 13 и новее лаунчеры с поддержкой тематических значков могут окрашивать монохромный силуэт в цвета системы.
 
