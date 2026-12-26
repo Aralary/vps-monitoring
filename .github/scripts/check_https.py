@@ -1,0 +1,79 @@
+"""Exercise the actual Linux TLS listener on loopback. Keep all test data ephemeral."""
+
+import hashlib
+import http.client
+import json
+from pathlib import Path
+import secrets
+import signal
+import socket
+import ssl
+import subprocess
+import tempfile
+import time
+
+
+def digest(secret):
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def request(secret, path, status):
+    client = http.client.HTTPSConnection("localhost", port, context=context, timeout=3)
+    try:
+        headers = {"Authorization": f"Bearer {secret}"} if secret else {}
+        client.request("GET", path, headers=headers)
+        response = client.getresponse()
+        data = response.read()
+        if response.status != status or response.getheader("Cache-Control") != "no-store":
+            raise RuntimeError(f"Expected status {status}, received {response.status}")
+        if status != 200 and data:
+            raise RuntimeError("Unexpected response body")
+        if data and not json.loads(data)["memory"]:
+            raise RuntimeError("No memory sample")
+    finally:
+        client.close()
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    cert, key = root / "cert.pem", root / "key.pem"
+    subprocess.run([
+        "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+        "-keyout", key, "-out", cert, "-days", "1", "-nodes", "-subj", "/CN=localhost",
+        "-addext", "subjectAltName=DNS:localhost",
+    ], check=True, capture_output=True, timeout=15)
+    context = ssl.create_default_context(cafile=str(cert))
+    with socket.socket() as sock:
+        sock.bind(("localhost", 0))
+        host, port = sock.getsockname()
+    basic, private = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    config = root / "settings.json"
+    config.write_text(json.dumps({"api": {
+        "listen": f"{host}:{port}", "certificate": str(cert), "key": str(key),
+        "tokens": [{"sha256": digest(basic)}, {"sha256": digest(private), "online": True}],
+    }}), encoding="utf-8")
+    proc = subprocess.Popen(["./bin/vps-agent", "-config", str(config)],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for attempt in range(60):
+            try:
+                request(None, "/v1/metrics", 401)
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.05)
+        else:
+            raise RuntimeError("HTTPS failed to start")
+        request(basic, "/v1/xray/online", 403)
+        request(private, "/v1/xray/online", 503)
+        request(secrets.token_urlsafe(32), "/v1/metrics", 401)
+        request(basic, "/v1/metrics", 200)
+        proc.send_signal(signal.SIGTERM)
+        streams = proc.communicate(timeout=7)
+        if proc.returncode or any(streams):
+            raise RuntimeError("Unexpected output or HTTPS shutdown code")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+print("HTTPS, token isolation, no-store, account permissions and shutdown passed")

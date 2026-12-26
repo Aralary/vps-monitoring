@@ -40,5 +40,7 @@ jobs:
         run: python3 .github/scripts/check_metrics.py
       - name: Check local TCP connections and synthetic Xray accounts
         run: python3 .github/scripts/check_xray.py
+      - name: Check the TLS listener and authorization
+        run: python3 .github/scripts/check_https.py
       - name: Check shutdown signals and closed or blocked output pipes
         run: python3 .github/scripts/check_shutdown.py
