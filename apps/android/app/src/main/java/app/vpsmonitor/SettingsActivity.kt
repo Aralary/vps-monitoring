@@ -1,15 +1,25 @@
 package app.vpsmonitor
 
 import android.app.AlertDialog
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.text.InputFilter
 import android.text.InputType
+import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ScrollView
 
+private const val PICK_PROFILES = 1
+
 class SettingsActivity : SecureActivity() {
     private lateinit var config: Configuration
+    private var pendingDocument: Uri? = null
+    private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -17,24 +27,31 @@ class SettingsActivity : SecureActivity() {
         Gateway.io.execute {
             val loaded = runCatching { Store.load(this) }.getOrNull()
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 if (loaded == null) {
                     content.removeAllViews()
                     content.item(label("Не удалось открыть хранилище. Настройки не изменены.", color = peach))
                     return@runOnUiThread
                 }
                 config = loaded
-                render()
+                // The picker can return before the recreated activity has loaded the store.
+                val document = pendingDocument
+                pendingDocument = null
+                if (document == null) render() else readImport(document)
             }
         }
     }
 
-    private fun render() {
+    private fun render(notice: String? = null) {
         content.removeAllViews()
         content.item(row().apply {
             item(label("Мои серверы", 24, bold = true), 1f)
             item(action("Готово", true) { finish() })
         })
+        if (notice != null) {
+            scroll.scrollTo(0, 0)
+            content.item(label(notice, color = peach), top = 12)
+        }
         content.item(label("Задайте короткое имя для виджета. Используйте отдельный токен для каждой VPS и каждого устройства.", color = muted), top = 14)
         config.servers.forEach { server ->
             content.item(panel().apply {
@@ -49,6 +66,7 @@ class SettingsActivity : SecureActivity() {
         if (config.servers.size < 16) {
             content.item(action("＋  Добавить VPS", true) { edit(null) }, top = 16)
         }
+        content.item(action("Импорт подключений") { pickImport() }, top = 12)
         content.item(panel().apply {
             item(label(if (config.demo) "Тестовые данные" else "Ваши подключения", 18, bold = true))
             item(label("Тестовые показатели и аккаунты создаются на телефоне. Подключения к VPS в этом режиме нет.", color = muted), top = 6)
@@ -59,6 +77,114 @@ class SettingsActivity : SecureActivity() {
             }
         }, top = 22)
         content.item(label("Нажмите на название VPS в виджете, чтобы сменить сервер. Нажмите на показатели, чтобы открыть подробности.", color = muted), top = 16)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickImport() {
+        if (busy) return
+        busy = true
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        try {
+            startActivityForResult(picker, PICK_PROFILES)
+        } catch (_: Exception) {
+            busy = false
+            render("Не удалось открыть выбор файла.")
+        }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_PROFILES || isFinishing || isDestroyed) return
+        busy = false
+        if (resultCode != RESULT_OK) return
+        val document = data?.data ?: Uri.EMPTY
+        if (::config.isInitialized) readImport(document) else pendingDocument = document
+    }
+
+    private fun <T : Any> importTask(title: String, work: () -> T, done: (T?) -> Unit) {
+        if (busy) return
+        busy = true
+        content.removeAllViews()
+        scroll.scrollTo(0, 0)
+        content.item(label(title, color = muted))
+        Gateway.io.execute {
+            val result = try { work() } catch (_: Exception) { null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                busy = false
+                done(result)
+            }
+        }
+    }
+
+    private fun readImport(document: Uri) {
+        importTask("Читаем файл…", {
+            require(document.scheme == ContentResolver.SCHEME_CONTENT && !document.authority.isNullOrEmpty())
+            requireNotNull(contentResolver.openInputStream(document)).use { ProfileImport.read(it) }
+        }) { file ->
+            if (file == null) render("Не удалось прочитать файл импорта. Выберите файл заново.")
+            else askCode(file)
+        }
+    }
+
+    private fun askCode(file: ByteArray, retry: Boolean = false) {
+        content.removeAllViews()
+        content.item(label("Импорт подключений", 24, bold = true))
+        content.item(label("Введите 8 групп по 4 символа с компьютера. Дефисы можно пропустить.", color = muted), top = 12)
+        val secret = field("Код импорта", InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+            filters = arrayOf(InputFilter.LengthFilter(96))
+        }
+        val error = label(if (retry) "Не удалось импортировать подключения. Проверьте код и файл." else "", 14, peach)
+        content.item(secret, top = 14)
+        content.item(CheckBox(this).apply {
+            text = "Показать код"
+            isSaveEnabled = false
+            setOnCheckedChangeListener { _, show ->
+                secret.transformationMethod = if (show) null else PasswordTransformationMethod.getInstance()
+                secret.setSelection(secret.length())
+            }
+        }, top = 8)
+        content.item(error, top = 6)
+        content.item(action("Проверить", true) {
+            val code = secret.text.toString().replace(" ", "").replace("-", "")
+            if (!code.matches(Regex("[0-9a-fA-F]{32}"))) {
+                error.text = "Нужно 32 символа от 0 до 9 и от A до F."
+                return@action
+            }
+            secret.text.clear()
+            val current = config
+            importTask("Проверяем файл…", { ProfileImport.merge(current, file, code) }) { next ->
+                when {
+                    next == null -> askCode(file, retry = true)
+                    next === current -> render("Все подключения из файла уже добавлены.")
+                    else -> confirmImport(next)
+                }
+            }
+        }, top = 14)
+        content.item(action("Отмена") {
+            secret.text.clear()
+            render()
+        }, top = 10)
+    }
+
+    private fun confirmImport(next: Configuration) {
+        val added = next.servers.filter { server -> config.servers.none { it.id == server.id } }
+        content.removeAllViews()
+        content.item(label("Добавить подключения?", 24, bold = true))
+        content.item(label("Проверьте адреса VPS. Существующие подключения сохранятся.", color = muted), top = 12)
+        added.forEach { server ->
+            content.item(panel().apply {
+                item(label(server.name, 18, bold = true))
+                item(label(server.url, color = mint), top = 6)
+                if (server.certificateDer.isNotEmpty()) item(label("Сертификат из файла", 13, muted), top = 6)
+            }, top = 12)
+        }
+        content.item(action("Добавить (${added.size})", true) { save(next) }, top = 16)
+        content.item(action("Отмена") { render() }, top = 10)
     }
 
     private fun field(hintText: String, kind: Int, initial: String = "", multiline: Boolean = false) = EditText(this).apply {
@@ -127,7 +253,7 @@ class SettingsActivity : SecureActivity() {
             .setNegativeButton("Отмена", null)
         if (old != null) builder.setNeutralButton("Удалить") { _, _ ->
             AlertDialog.Builder(this).setTitle("Удалить VPS с устройства?")
-                .setMessage("Для повторного подключения потребуется токен.")
+                .setMessage("С телефона исчезнут настройки и подписи Xray для этой VPS. Токен останется действующим на сервере.")
                 .setPositiveButton("Удалить") { _, _ ->
                     val rest = config.servers - old
                     save(Configuration(rest, rest.isEmpty() || config.demo))
@@ -152,20 +278,36 @@ class SettingsActivity : SecureActivity() {
     }
 
     private fun save(candidate: Configuration) {
+        if (busy || isFinishing || isDestroyed) return
+        busy = true
+        val before = config
         content.removeAllViews()
+        scroll.scrollTo(0, 0)
         content.item(label("Сохраняем…", color = muted))
         Gateway.io.execute {
-            val saved = runCatching {
+            // A second settings screen may have saved changes during the preview.
+            val stored = runCatching {
+                val latest = Store.load(this)
+                if (latest.storedConfig() != before.storedConfig()) return@runCatching latest
                 Store.save(this, candidate)
-                MonitorWidget.forgetServers(this, config.removedBy(candidate))
-                true
-            }.getOrDefault(false)
-            if (saved) MonitorWidget.requestIfPlaced(this, ensureRefresh = true)
+                candidate
+            }.getOrNull()
+            val notice = when {
+                stored == null -> "Не удалось сохранить настройки."
+                stored !== candidate -> "Настройки изменились. Проверьте подключения и повторите действие."
+                else -> try {
+                    MonitorWidget.forgetServers(this, before.removedBy(candidate))
+                    MonitorWidget.requestIfPlaced(this, ensureRefresh = true)
+                    null
+                } catch (_: Exception) {
+                    "Настройки сохранены. Обновите виджеты вручную."
+                }
+            }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (saved) config = candidate
-                render()
-                if (!saved) content.item(label("Не удалось сохранить настройки", color = peach), top = 15)
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                busy = false
+                if (stored != null) config = stored
+                render(notice)
             }
         }
     }
