@@ -22,7 +22,7 @@ func Run(ctx context.Context, cfg Config, stdout io.Writer) error {
 
 	encoder := json.NewEncoder(stdout)
 	err = a.run(ctx, func(s collector.Snapshot) error { return encoder.Encode(s) })
-	if err != nil && !errors.Is(err, errShutdownTimeout) {
+	if err != nil && !errors.Is(err, ErrShutdownTimeout) {
 		return errors.New("не удалось вывести снимок метрик")
 	}
 	return err

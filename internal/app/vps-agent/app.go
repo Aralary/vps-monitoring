@@ -10,7 +10,8 @@ import (
 	"github.com/Aralary/vps-monitoring/internal/uptime"
 )
 
-var errShutdownTimeout = errors.New("истекло время ожидания остановки сборщика")
+// ErrShutdownTimeout means cleanup exhausted its budget and output may still be blocked.
+var ErrShutdownTimeout = errors.New("истекло время ожидания остановки сборщика")
 
 type agent struct {
 	collector *collector.Collector
@@ -44,11 +45,21 @@ func (a *agent) run(ctx context.Context, emit func(collector.Snapshot) error) er
 	<-ctx.Done()
 	timer := time.NewTimer(a.cfg.ShutdownTimeout)
 	defer timer.Stop()
+	return waitForShutdown(done, timer.C)
+}
+
+func waitForShutdown(done <-chan error, deadline <-chan time.Time) error {
 	select {
 	case err := <-done:
 		return err
-	case <-timer.C:
-		return errShutdownTimeout
+	case <-deadline:
+		// If both channels were ready, select may have picked the timer.
+		select {
+		case err := <-done:
+			return err
+		default:
+			return ErrShutdownTimeout
+		}
 	}
 }
 

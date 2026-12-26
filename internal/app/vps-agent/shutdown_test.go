@@ -22,6 +22,24 @@ func (slowCleanup) Collect(ctx context.Context) (map[string]float64, error) {
 	return nil, ctx.Err()
 }
 
+func TestShutdownPrefersReadyResult(t *testing.T) {
+	expired := make(chan time.Time)
+	close(expired)
+	done := make(chan error, 1)
+	if err := waitForShutdown(done, expired); !errors.Is(err, ErrShutdownTimeout) {
+		t.Fatalf("unfinished shutdown: got %v", err)
+	}
+	for _, want := range []error{nil, errors.New("output failed")} {
+		// Both cases stay ready at the first select, regardless of scheduling.
+		for range 64 {
+			done <- want
+			if err := waitForShutdown(done, expired); err != want {
+				t.Fatalf("finished shutdown: got %v, want %v", err, want)
+			}
+		}
+	}
+}
+
 func TestShutdownSharesDeadlineAcrossOutputAndSources(t *testing.T) {
 	for _, tt := range []struct {
 		name        string
@@ -30,8 +48,8 @@ func TestShutdownSharesDeadlineAcrossOutputAndSources(t *testing.T) {
 		wantErr     error
 	}{
 		{"finish cleanup", 3 * time.Second, 2 * time.Second, nil},
-		{"timeout during cleanup", 1500 * time.Millisecond, 1500 * time.Millisecond, errShutdownTimeout},
-		{"timeout during write", 500 * time.Millisecond, 500 * time.Millisecond, errShutdownTimeout},
+		{"timeout during cleanup", 1500 * time.Millisecond, 1500 * time.Millisecond, ErrShutdownTimeout},
+		{"timeout during write", 500 * time.Millisecond, 500 * time.Millisecond, ErrShutdownTimeout},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
