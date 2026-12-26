@@ -12,6 +12,7 @@ import (
 
 	"github.com/Aralary/vps-monitoring/internal/client/domain"
 	"github.com/Aralary/vps-monitoring/internal/protocol"
+	"github.com/Aralary/vps-monitoring/internal/strictjson"
 )
 
 const MaxSize = 64 << 10
@@ -23,7 +24,7 @@ func Parse(r io.Reader) ([]domain.Server, error) {
 		Servers []domain.Server `json:"servers"`
 	}
 	data, err := io.ReadAll(io.LimitReader(r, MaxSize+1))
-	if err != nil || len(data) > MaxSize {
+	if err != nil || len(data) > MaxSize || !strictjson.UniqueFields(data, "") {
 		return nil, ErrConfig
 	}
 	d := json.NewDecoder(bytes.NewReader(data))

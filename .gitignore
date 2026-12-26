@@ -7,6 +7,8 @@
 *.private.*
 *.secret.*
 config.json
+agent.json
+*.secrets.json
 /configs/*.json
 !/configs/vps-agent.example.json
 !/configs/vps-agent.demo.json
@@ -27,6 +29,9 @@ credentials/
 *.ppk
 *.jks
 *.keystore
+*.der
+*.crt
+*.csr
 id_rsa
 id_ecdsa
 id_ed25519

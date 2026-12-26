@@ -1,0 +1,29 @@
+[Unit]
+Description=VPS Monitoring agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=vps-agent
+Group=vps-agent
+ExecStart=/usr/local/bin/vps-agent -config /etc/vps-monitoring/agent.json
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=15s
+UMask=0077
+StandardOutput=null
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -29,7 +29,7 @@ flowchart LR
 
 ## Структура приложений на Go
 
-Каждое приложение занимает отдельный каталог в `internal/`. Сборщик находится в [internal/agent](../internal/agent). Для клиента предусмотрен `internal/client`. В `cmd/` остаются точки входа исполняемых файлов. Например, [cmd/vps-agent/main.go](../cmd/vps-agent/main.go) вызывает только [`app.Start()`](../internal/agent/app/start.go).
+Каждое приложение занимает отдельный каталог в `internal/`. Сборщик находится в [internal/agent](../internal/agent). Клиент находится в [internal/client](../internal/client), привязки Android — в [mobile](../mobile). В `cmd/` остаются точки входа исполняемых файлов. Например, [cmd/vps-agent/main.go](../cmd/vps-agent/main.go) вызывает только [`app.Start()`](../internal/agent/app/start.go).
 
 Стрелки показывают, какие пакеты импортирует код агента.
 
@@ -38,6 +38,11 @@ flowchart LR
     CMD["cmd/vps-agent"] --> APP["app"]
     APP --> CFG["config"]
     APP --> CLI["delivery/cli"]
+    APP --> API["delivery/api"]
+    API --> FORMAT["delivery"]
+    CLI --> FORMAT
+    FORMAT --> D
+    FORMAT --> WIRE["internal/protocol"]
     APP --> UC["usecase"]
     APP --> INF["infrastructure · cpu, memory, network, disk, uptime, xray"]
     CLI --> D["domain"]
@@ -204,11 +209,13 @@ SSH нужен для администрирования и диагностик
 
 ## Три отдельных интерфейса
 
+Реализации находятся в [apps/windows](../apps/windows), [apps/gnome](../apps/gnome) и [apps/android](../apps/android). Описание сборок и порядок проверки приведены в [инструкции](builds.md).
+
 | Платформа | Предлагаемый интерфейс | Обновление |
 | --- | --- | --- |
 | Windows | Строка у нижнего края экрана, карточка на [WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/) и значок в трее | Раз в 5 секунд при открытой строке или карточке, реже в трее. График за последние 5 минут из локальных замеров |
 | Linux / GNOME | [Расширение GNOME Shell](https://gjs.guide/extensions/development/creating.html) на GJS. В панели видна загрузка CPU выбранной VPS, по нажатию открываются карточки всех серверов | [Асинхронно читаем вывод клиента](https://gjs.guide/guides/gio/subprocesses.html). Раз в 5 секунд для открытых карточек, реже для свёрнутого индикатора |
-| Android | Kotlin и [Jetpack Glance](https://developer.android.com/develop/ui/compose/glance). На домашнем экране виджет 4×2 для одной VPS, время замера и кнопка обновления. Нажатие открывает подробности | В открытом приложении раз в 5 секунд. В фоне планируем через [WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work#schedule_periodic_work) с минимальным интервалом 15 минут. Система может отложить запуск |
+| Android | Kotlin и [RemoteViews](https://developer.android.com/develop/ui/views/appwidgets/overview). На домашнем экране виджет 4×2 для одной VPS, время замера и кнопка обновления. Нажатие открывает подробности | В открытом приложении раз в 5 секунд. В фоне планируем через [WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work#schedule_periodic_work) с минимальным интервалом 15 минут. Система может отложить запуск |
 
 ### Windows
 
@@ -222,7 +229,7 @@ SSH нужен для администрирования и диагностик
 
 ### Android
 
-На Android предлагаю собрать сетевую часть того же Go-клиента как [библиотеку AAR](https://pkg.go.dev/golang.org/x/mobile/cmd/gomobile) и включить её в приложение. Пользователь установит один APK. Отдельный фоновый процесс на телефоне запускать не потребуется. Упаковку и размер приложения проверим на одном запросе до разработки виджета.
+На Android сетевой код Go собран в [AAR через gomobile](../apps/android/build-aar.sh). Библиотека входит в APK. Виджет и приложение используют общий источник данных. Настройки подключений защищены ключом Android Keystore. Для фонового опроса используется WorkManager.
 
 На домашнем экране показываем дату и время замера. Пока приложение закрыто, короткие пики могут пройти между обновлениями. Для графика используем только реально полученные точки, оставляя пробелы при потере связи.
 
