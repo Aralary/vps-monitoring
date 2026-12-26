@@ -19,6 +19,7 @@ type Config struct {
 	Timeout          time.Duration
 	ShutdownTimeout  time.Duration
 	NetworkInterface string
+	Xray             *Xray
 }
 
 // Validate checks the combined settings after applying file and flag overrides.
@@ -36,6 +37,8 @@ func (cfg Config) Validate() error {
 		return errors.New("выберите либо -once, либо -count с положительным числом снимков")
 	case cfg.NetworkInterface != "" && !domain.ValidInterface(cfg.NetworkInterface):
 		return errors.New("неверное имя сетевого интерфейса")
+	case !cfg.Xray.valid():
+		return errors.New("неверные настройки Xray")
 	}
 	return nil
 }

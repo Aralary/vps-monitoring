@@ -13,7 +13,14 @@ import (
 type snapshotJSON struct {
 	SampledAt time.Time `json:"sampled_at"`
 	*systemJSON
+	Xray         *xrayJSON    `json:"xray,omitempty"`
 	ExtraMetrics []metricJSON `json:"extra_metrics"`
+}
+
+type xrayJSON struct {
+	OnlineAccounts    *int       `json:"online_accounts"`
+	AccountsSampledAt *time.Time `json:"accounts_sampled_at"`
+	EstablishedTCP    *int       `json:"established_tcp"`
 }
 
 // Embedding a nil *systemJSON omits the entire group on platforms without
@@ -83,6 +90,9 @@ func NewWriter(out io.Writer) *Writer {
 // Write emits one complete snapshot, preserving missing readings as JSON null.
 func (w *Writer) Write(s domain.Snapshot) error {
 	line := snapshotJSON{SampledAt: s.SampledAt, systemJSON: systemFields(s.System)}
+	if x := s.Xray; x != nil {
+		line.Xray = &xrayJSON{x.OnlineAccounts, x.AccountsSampledAt, x.EstablishedTCP}
+	}
 	if s.Metrics != nil {
 		line.ExtraMetrics = make([]metricJSON, len(s.Metrics))
 	}

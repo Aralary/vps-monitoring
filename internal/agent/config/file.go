@@ -40,6 +40,8 @@ func (cfg *Config) loadFile(path string, explicit map[string]bool) error {
 			err = applyDuration(raw, explicit["shutdown-timeout"], &cfg.ShutdownTimeout)
 		case "network_interface":
 			err = applyValue(raw, explicit["network-interface"], &cfg.NetworkInterface)
+		case "xray":
+			err = decodeSection(raw, &cfg.Xray)
 		default:
 			return errors.New("в файле настроек есть неизвестное поле")
 		}

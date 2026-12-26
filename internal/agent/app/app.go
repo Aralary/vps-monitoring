@@ -9,7 +9,6 @@ import (
 
 	"github.com/Aralary/vps-monitoring/internal/agent/config"
 	"github.com/Aralary/vps-monitoring/internal/agent/delivery/cli"
-	"github.com/Aralary/vps-monitoring/internal/agent/usecase"
 )
 
 // ErrShutdownTimeout means cleanup exhausted its budget and output may still be blocked.
@@ -28,7 +27,12 @@ func Run(ctx context.Context, cfg config.Config, stdout io.Writer) error {
 	return runCollector(ctx, cfg, c, stdout)
 }
 
-func runCollector(ctx context.Context, cfg config.Config, c *usecase.Collector, stdout io.Writer) error {
+type collector interface {
+	cli.Collector
+	Wait()
+}
+
+func runCollector(ctx context.Context, cfg config.Config, c collector, stdout io.Writer) error {
 	handler := cli.NewHandler(c, stdout)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
