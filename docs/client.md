@@ -19,8 +19,8 @@ go run ./cmd/vps-client -demo -online alpha
 ```json
 {
   "servers": [
-    { "id": "alpha", "name": "Альфа", "url": "https://<адрес первой VPS>", "token": "<первый токен>" },
-    { "id": "beta", "name": "Бета", "url": "https://<адрес второй VPS>", "token": "<второй токен>" }
+    { "id": "alpha", "name": "Fin-VPS", "url": "https://<адрес первой VPS>", "token": "<первый токен>" },
+    { "id": "beta", "name": "Neth-VPS", "url": "https://<адрес второй VPS>", "token": "<второй токен>" }
   ]
 }
 ```
