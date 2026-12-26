@@ -1,10 +1,12 @@
-package collector
+package usecase
 
 import (
 	"context"
 	"maps"
 	"sync"
 	"time"
+
+	"github.com/Aralary/vps-monitoring/internal/agent/domain"
 )
 
 type reading struct {
@@ -15,12 +17,12 @@ type reading struct {
 
 // Once attempts every source once in parallel. A timeout counts as a completed
 // attempt, so the first fast source cannot hide the others from a one-shot run.
-func (c *Collector) Once(ctx context.Context) (Snapshot, error) {
+func (c *Collector) Once(ctx context.Context) (domain.Snapshot, error) {
 	if err := ctx.Err(); err != nil {
-		return Snapshot{}, err
+		return domain.Snapshot{}, err
 	}
 	if !c.started.CompareAndSwap(false, true) {
-		return Snapshot{}, errAlreadyStarted
+		return domain.Snapshot{}, errAlreadyStarted
 	}
 	var workers sync.WaitGroup
 	for _, module := range c.modules {
@@ -31,7 +33,7 @@ func (c *Collector) Once(ctx context.Context) (Snapshot, error) {
 	}
 	workers.Wait()
 	if err := ctx.Err(); err != nil {
-		return Snapshot{}, err
+		return domain.Snapshot{}, err
 	}
 	return c.Snapshot(), nil
 }
@@ -39,7 +41,7 @@ func (c *Collector) Once(ctx context.Context) (Snapshot, error) {
 // Run starts each module immediately, then polls on its own interval.
 // The optional emit callback receives snapshots serially, once per module
 // update. It should return promptly. A Collector can only be run once.
-func (c *Collector) Run(ctx context.Context, emit func(Snapshot) error) error {
+func (c *Collector) Run(ctx context.Context, emit func(domain.Snapshot) error) error {
 	if !c.started.CompareAndSwap(false, true) {
 		return errAlreadyStarted
 	}

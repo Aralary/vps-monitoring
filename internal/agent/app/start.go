@@ -1,4 +1,4 @@
-package vpsagent
+package app
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/Aralary/vps-monitoring/internal/agent/config"
 )
 
 // Start runs the agent as a process, handling OS signals and exit codes.
@@ -16,7 +18,7 @@ func Start() {
 	// A closed consumer must reach the normal write-error and cleanup path.
 	signal.Ignore(syscall.SIGPIPE)
 
-	cfg, err := ParseFlags(os.Args[1:], os.Stdout)
+	cfg, err := config.Load(os.Args[1:], os.Stdout)
 	if errors.Is(err, flag.ErrHelp) {
 		return
 	}

@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/Aralary/vps-monitoring/internal/collector"
+	"github.com/Aralary/vps-monitoring/internal/agent/domain"
 )
 
 const id = "agent.uptime_seconds"
@@ -18,9 +18,9 @@ func New() Source {
 	return Source{start: time.Now()}
 }
 
-func (s Source) Describe() []collector.Descriptor {
-	return []collector.Descriptor{{
-		ID: id, Label: "Время работы сборщика", Unit: "s", View: collector.Number,
+func (s Source) Describe() []domain.Descriptor {
+	return []domain.Descriptor{{
+		ID: id, Label: "Время работы сборщика", Unit: "s", View: domain.Number,
 	}}
 }
 

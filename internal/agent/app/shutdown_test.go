@@ -1,4 +1,4 @@
-package vpsagent
+package app
 
 import (
 	"context"
@@ -7,13 +7,15 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Aralary/vps-monitoring/internal/collector"
+	"github.com/Aralary/vps-monitoring/internal/agent/config"
+	"github.com/Aralary/vps-monitoring/internal/agent/domain"
+	"github.com/Aralary/vps-monitoring/internal/agent/usecase"
 )
 
 type slowCleanup struct{}
 
-func (slowCleanup) Describe() []collector.Descriptor {
-	return []collector.Descriptor{{ID: "slow", Label: "Slow", View: collector.Number}}
+func (slowCleanup) Describe() []domain.Descriptor {
+	return []domain.Descriptor{{ID: "slow", Label: "Slow", View: domain.Number}}
 }
 
 func (slowCleanup) Collect(ctx context.Context) (map[string]float64, error) {
@@ -40,6 +42,15 @@ func TestShutdownPrefersReadyResult(t *testing.T) {
 	}
 }
 
+type slowWriter struct{ cancel context.CancelFunc }
+
+func (w slowWriter) Write(p []byte) (int, error) {
+	// The measurement has timed out. Its cleanup overlaps this write.
+	w.cancel()
+	time.Sleep(time.Second)
+	return len(p), nil
+}
+
 func TestShutdownSharesDeadlineAcrossOutputAndSources(t *testing.T) {
 	for _, tt := range []struct {
 		name        string
@@ -53,22 +64,17 @@ func TestShutdownSharesDeadlineAcrossOutputAndSources(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				c, err := collector.New(collector.Module{
+				c, err := usecase.New(usecase.Module{
 					Source: slowCleanup{}, Interval: time.Minute, Timeout: time.Second,
 				})
 				if err != nil {
 					t.Fatal(err)
 				}
-				a := agent{collector: c, cfg: Config{Once: true, ShutdownTimeout: tt.budget}}
+				cfg := config.Config{Once: true, ShutdownTimeout: tt.budget}
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
 				start := time.Now()
-				err = a.run(ctx, func(collector.Snapshot) error {
-					// The measurement has timed out. Its cleanup overlaps this write.
-					cancel()
-					time.Sleep(time.Second)
-					return nil
-				})
+				err = runCollector(ctx, cfg, c, slowWriter{cancel})
 				elapsed := time.Since(start) - time.Second // Exclude the measurement.
 				if !errors.Is(err, tt.wantErr) || elapsed != tt.wantElapsed {
 					t.Fatalf("shutdown took %v, error %v", elapsed, err)

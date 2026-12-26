@@ -1,6 +1,6 @@
 package main
 
-import app "github.com/Aralary/vps-monitoring/internal/app/vps-agent"
+import "github.com/Aralary/vps-monitoring/internal/agent/app"
 
 func main() {
 	app.Start()

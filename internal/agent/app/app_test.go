@@ -1,18 +1,18 @@
-package vpsagent_test
+package app_test
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"io"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/Aralary/vps-monitoring/internal/app/vps-agent"
+	"github.com/Aralary/vps-monitoring/internal/agent/app"
+	"github.com/Aralary/vps-monitoring/internal/agent/config"
 )
 
 func TestSnapshots(t *testing.T) {
@@ -30,12 +30,12 @@ func TestSnapshots(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), 2500*time.Millisecond)
 				defer cancel()
-				cfg, err := vpsagent.ParseFlags(tt.args, io.Discard)
+				cfg, err := config.Load(tt.args, io.Discard)
 				if err != nil {
 					t.Fatal(err)
 				}
 				var out bytes.Buffer
-				if err := vpsagent.Run(ctx, cfg, &out); err != nil {
+				if err := app.Run(ctx, cfg, &out); err != nil {
 					t.Fatal(err)
 				}
 				if (cfg.Once || cfg.Count > 0) && ctx.Err() != nil {
@@ -73,39 +73,13 @@ func checkSnapshot(t *testing.T, line string) {
 	}
 }
 
-func TestHelp(t *testing.T) {
-	var out bytes.Buffer
-	_, err := vpsagent.ParseFlags([]string{"-config", "private", "-help"}, &out)
-	if !errors.Is(err, flag.ErrHelp) || strings.Contains(out.String(), "private") {
-		t.Fatal("expected help without loading or printing the config path")
-	}
-	for _, option := range []string{"-config", "-once", "-count", "-interval", "-timeout", "-shutdown-timeout"} {
-		if !strings.Contains(out.String(), option) {
-			t.Errorf("missing %s in help", option)
-		}
-	}
-}
-
-func TestInvalidArguments(t *testing.T) {
-	for _, arg := range []string{
-		"-interval=0", "-timeout=-1s", "-timeout=private", "-private", "private",
-		"-config=", "-count=1", "-count=-1", "-shutdown-timeout=0", "-shutdown-timeout=private",
-	} {
-		var out bytes.Buffer
-		_, err := vpsagent.ParseFlags([]string{"-once", arg}, &out)
-		if err == nil || out.Len() != 0 || strings.Contains(err.Error(), "private") {
-			t.Errorf("argument %q: stdout %q, error %v", arg, out.String(), err)
-		}
-	}
-}
-
 func TestCanceledBeforeStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	for _, once := range []bool{false, true} {
-		cfg := vpsagent.Config{Once: once, Interval: time.Second, Timeout: time.Second, ShutdownTimeout: time.Second}
+		cfg := config.Config{Once: once, Interval: time.Second, Timeout: time.Second, ShutdownTimeout: time.Second}
 		var out bytes.Buffer
-		if err := vpsagent.Run(ctx, cfg, &out); err != nil || out.Len() != 0 {
+		if err := app.Run(ctx, cfg, &out); err != nil || out.Len() != 0 {
 			t.Errorf("once %t: stdout %q, error %v", once, out.String(), err)
 		}
 	}
@@ -121,9 +95,9 @@ func TestOutputFailure(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	for _, once := range []bool{false, true} {
-		cfg := vpsagent.Config{Once: once, Interval: time.Second, Timeout: time.Second, ShutdownTimeout: time.Second}
+		cfg := config.Config{Once: once, Interval: time.Second, Timeout: time.Second, ShutdownTimeout: time.Second}
 		for _, cause := range []error{errors.New("private output path"), context.Canceled} {
-			err := vpsagent.Run(ctx, cfg, failedWriter{cause})
+			err := app.Run(ctx, cfg, failedWriter{cause})
 			if err == nil || strings.Contains(err.Error(), "private") {
 				t.Errorf("once %t, write error %v: got %v", once, cause, err)
 			}

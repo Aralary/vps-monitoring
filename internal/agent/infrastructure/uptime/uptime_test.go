@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Aralary/vps-monitoring/internal/uptime"
+	"github.com/Aralary/vps-monitoring/internal/agent/infrastructure/uptime"
 )
 
 func TestAgentUptimeUsesWholeSeconds(t *testing.T) {

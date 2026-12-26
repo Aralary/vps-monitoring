@@ -1,4 +1,4 @@
-package collector_test
+package usecase_test
 
 import (
 	"context"
@@ -8,7 +8,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Aralary/vps-monitoring/internal/collector"
+	"github.com/Aralary/vps-monitoring/internal/agent/domain"
+	"github.com/Aralary/vps-monitoring/internal/agent/usecase"
 )
 
 type scheduledSource struct {
@@ -16,8 +17,8 @@ type scheduledSource struct {
 	read func() (float64, error)
 }
 
-func (s scheduledSource) Describe() []collector.Descriptor {
-	return []collector.Descriptor{{ID: s.id, Label: s.id, Unit: "s", View: collector.Number}}
+func (s scheduledSource) Describe() []domain.Descriptor {
+	return []domain.Descriptor{{ID: s.id, Label: s.id, Unit: "s", View: domain.Number}}
 }
 
 func (s scheduledSource) Collect(context.Context) (map[string]float64, error) {
@@ -25,11 +26,11 @@ func (s scheduledSource) Collect(context.Context) (map[string]float64, error) {
 	return map[string]float64{s.id: value}, err
 }
 
-func scheduled(id string, interval time.Duration, read func() (float64, error)) collector.Module {
-	return collector.Module{Source: scheduledSource{id, read}, Interval: interval, Timeout: time.Second}
+func scheduled(id string, interval time.Duration, read func() (float64, error)) usecase.Module {
+	return usecase.Module{Source: scheduledSource{id, read}, Interval: interval, Timeout: time.Second}
 }
 
-func checkReading(t *testing.T, m collector.Metric, want float64) {
+func checkReading(t *testing.T, m domain.Metric, want float64) {
 	t.Helper()
 	if m.Value == nil {
 		t.Errorf("%s is unavailable, want %g", m.ID, want)
@@ -49,13 +50,13 @@ func TestWaitForOutstandingCalls(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				slow := func(id string, delay time.Duration) collector.Module {
+				slow := func(id string, delay time.Duration) usecase.Module {
 					return scheduled(id, time.Second, func() (float64, error) {
 						time.Sleep(delay) // Deliberately finish after cancellation.
 						return 42, nil
 					})
 				}
-				c, err := collector.New(slow("a", 2*time.Second), slow("b", 3*time.Second))
+				c, err := usecase.New(slow("a", 2*time.Second), slow("b", 3*time.Second))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -83,7 +84,7 @@ func TestRunIndependentIntervals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		elapsed := func() (float64, error) { return time.Since(start).Seconds(), nil }
-		c, err := collector.New(scheduled("fast", 2*time.Second, elapsed), scheduled("slow", 3*time.Second, elapsed))
+		c, err := usecase.New(scheduled("fast", 2*time.Second, elapsed), scheduled("slow", 3*time.Second, elapsed))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +92,7 @@ func TestRunIndependentIntervals(t *testing.T) {
 		defer cancel()
 		time.AfterFunc(5*time.Second, cancel)
 		updates := 0
-		err = c.Run(ctx, func(collector.Snapshot) error {
+		err = c.Run(ctx, func(domain.Snapshot) error {
 			updates++
 			return nil
 		})
@@ -102,7 +103,7 @@ func TestRunIndependentIntervals(t *testing.T) {
 		if updates != 5 {
 			t.Fatalf("got %d updates, want 5", updates)
 		}
-		metrics := c.Snapshot().ExtraMetrics
+		metrics := c.Snapshot().Metrics
 		checkReading(t, metrics[0], 4)
 		checkReading(t, metrics[1], 3)
 	})
@@ -111,7 +112,7 @@ func TestRunIndependentIntervals(t *testing.T) {
 func TestRunPreservesLastSuccessAndRecoversToZero(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now().UTC()
-		c, err := collector.New(scheduled("test", 2*time.Second, func() (float64, error) {
+		c, err := usecase.New(scheduled("test", 2*time.Second, func() (float64, error) {
 			switch time.Since(start) {
 			case 0:
 				return 5, nil
@@ -127,9 +128,9 @@ func TestRunPreservesLastSuccessAndRecoversToZero(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
 		stop := errors.New("output closed")
-		var got []collector.Metric
-		err = c.Run(ctx, func(s collector.Snapshot) error {
-			got = append(got, s.ExtraMetrics[0])
+		var got []domain.Metric
+		err = c.Run(ctx, func(s domain.Snapshot) error {
+			got = append(got, s.Metrics[0])
 			if len(got) == 3 {
 				return stop
 			}
@@ -165,7 +166,7 @@ func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 		fast := scheduled("fast", 2*time.Second, func() (float64, error) {
 			return time.Since(start).Seconds(), nil
 		})
-		c, err := collector.New(slow, fast)
+		c, err := usecase.New(slow, fast)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -174,11 +175,11 @@ func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 		done := make(chan error, 1)
 		var timeoutPublished bool
 		go func() {
-			done <- c.Run(ctx, func(s collector.Snapshot) error {
+			done <- c.Run(ctx, func(s domain.Snapshot) error {
 				if time.Since(start) == time.Second {
 					timeoutPublished = true
 				}
-				if m := s.ExtraMetrics[0]; m.Value != nil && *m.Value == 42 {
+				if m := s.Metrics[0]; m.Value != nil && *m.Value == 42 {
 					t.Error("late reading published")
 				}
 				return nil
@@ -189,14 +190,14 @@ func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 		if got := calls.Load(); !timeoutPublished || got != 1 {
 			t.Errorf("timeout published = %t, slow calls = %d, want true and 1", timeoutPublished, got)
 		}
-		metrics := c.Snapshot().ExtraMetrics
+		metrics := c.Snapshot().Metrics
 		if metrics[0].Value != nil || metrics[0].SampledAt != nil {
 			t.Error("timed-out source should be unavailable")
 		}
 		checkReading(t, metrics[1], 4)
 		time.Sleep(3 * time.Second)
 		synctest.Wait()
-		checkReading(t, c.Snapshot().ExtraMetrics[0], 7)
+		checkReading(t, c.Snapshot().Metrics[0], 7)
 		cancel()
 		if err := <-done; err != nil {
 			t.Fatal(err)
