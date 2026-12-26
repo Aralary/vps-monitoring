@@ -7,7 +7,9 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Aralary/vps-monitoring/internal/client/domain"
@@ -18,14 +20,25 @@ const maxBody = 1 << 20
 
 type Reader struct {
 	client *http.Client
-	pinned map[*x509.Certificate]*http.Client
+	pinned map[pinnedRoute]*http.Client
+}
+
+// Keep connection reuse scoped to a profile and its exact trust and routing policy.
+type pinnedRoute struct {
+	id   string
+	leaf *x509.Certificate
+	port uint16
+}
+
+func route(s domain.Server) pinnedRoute {
+	return pinnedRoute{s.ID, s.Certificate, s.LocalForwardPort}
 }
 
 func New(servers ...domain.Server) *Reader {
-	r := &Reader{client: newClient(nil), pinned: make(map[*x509.Certificate]*http.Client)}
+	r := &Reader{client: newClient(nil, 0), pinned: make(map[pinnedRoute]*http.Client)}
 	for _, s := range servers {
 		if s.Certificate != nil {
-			r.pinned[s.Certificate] = newClient(s.Certificate)
+			r.pinned[route(s)] = newClient(s.Certificate, s.LocalForwardPort)
 		}
 	}
 	return r
@@ -33,7 +46,7 @@ func New(servers ...domain.Server) *Reader {
 
 var errWrongLeaf = errors.New("unexpected server certificate")
 
-func newClient(leaf *x509.Certificate) *http.Client {
+func newClient(leaf *x509.Certificate, forwardPort uint16) *http.Client {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
 	if leaf != nil {
 		// Exclusive trust per profile. TLS still verifies the SAN, time and usage.
@@ -50,8 +63,18 @@ func newClient(leaf *x509.Certificate) *http.Client {
 		MaxResponseHeaderBytes: 16 << 10, IdleConnTimeout: 45 * time.Second, MaxIdleConnsPerHost: 1,
 		TLSHandshakeTimeout: 4 * time.Second,
 	}
+	if forwardPort != 0 {
+		// The original URL remains the authority for Host and TLS verification.
+		// Never fall back to a direct connection when the local tunnel is down.
+		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(int(forwardPort)))
+		dialer := &net.Dialer{Timeout: 4 * time.Second}
+		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return dialer.DialContext(ctx, "tcp4", address)
+		}
+	}
 	return &http.Client{Timeout: 4 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
+
 func (r *Reader) Close() {
 	r.client.CloseIdleConnections()
 	for _, c := range r.pinned {
@@ -71,8 +94,8 @@ func (r *Reader) Read(ctx context.Context, s domain.Server, online bool) domain.
 	req.Header.Set("Authorization", "Bearer "+s.Token)
 	req.Header.Set("Accept", "application/json")
 	client := r.client
-	if s.Certificate != nil {
-		client = r.pinned[s.Certificate]
+	if s.Certificate != nil || s.LocalForwardPort != 0 {
+		client = r.pinned[route(s)]
 		if client == nil {
 			return s.Result(domain.Invalid)
 		}
