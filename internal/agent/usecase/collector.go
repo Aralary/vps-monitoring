@@ -120,6 +120,11 @@ func (c *Collector) Snapshot() domain.Snapshot {
 func (c *Collector) publish(readings []reading) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// A system round replaces every reading. Independent groups may finish
+	// out of order, but must never pin the snapshot to a pre-correction future.
+	if len(c.groups) == 1 || c.latest.SampledAt.After(time.Now()) {
+		c.latest.SampledAt = time.Time{}
+	}
 	for _, r := range readings {
 		if r.at.After(c.latest.SampledAt) {
 			c.latest.SampledAt = r.at
