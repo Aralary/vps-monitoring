@@ -38,6 +38,8 @@ func (cfg *Config) loadFile(path string, explicit map[string]bool) error {
 			err = applyDuration(raw, explicit[key], &cfg.Timeout)
 		case "shutdown_timeout":
 			err = applyDuration(raw, explicit["shutdown-timeout"], &cfg.ShutdownTimeout)
+		case "network_interface":
+			err = applyValue(raw, explicit["network-interface"], &cfg.NetworkInterface)
 		default:
 			return errors.New("в файле настроек есть неизвестное поле")
 		}
@@ -48,7 +50,7 @@ func (cfg *Config) loadFile(path string, explicit map[string]bool) error {
 	return nil
 }
 
-func applyValue[T bool | int](raw json.RawMessage, overridden bool, dst *T) error {
+func applyValue[T bool | int | string](raw json.RawMessage, overridden bool, dst *T) error {
 	var value *T
 	if err := json.Unmarshal(raw, &value); err != nil || value == nil {
 		return errors.New("invalid value")

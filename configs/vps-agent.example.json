@@ -2,6 +2,7 @@
   "once": false,
   "count": 0,
   "interval": "2s",
+  "network_interface": "",
   "timeout": "1s",
   "shutdown_timeout": "5s"
 }

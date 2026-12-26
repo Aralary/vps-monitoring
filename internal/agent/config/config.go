@@ -7,15 +7,18 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/Aralary/vps-monitoring/internal/agent/domain"
 )
 
 // Config contains the validated runtime settings of one agent.
 type Config struct {
-	Once            bool
-	Count           int
-	Interval        time.Duration
-	Timeout         time.Duration
-	ShutdownTimeout time.Duration
+	Once             bool
+	Count            int
+	Interval         time.Duration
+	Timeout          time.Duration
+	ShutdownTimeout  time.Duration
+	NetworkInterface string
 }
 
 // Validate checks the combined settings after applying file and flag overrides.
@@ -31,6 +34,8 @@ func (cfg Config) Validate() error {
 		return errors.New("число снимков не может быть отрицательным")
 	case cfg.Once && cfg.Count > 0:
 		return errors.New("выберите либо -once, либо -count с положительным числом снимков")
+	case cfg.NetworkInterface != "" && !domain.ValidInterface(cfg.NetworkInterface):
+		return errors.New("неверное имя сетевого интерфейса")
 	}
 	return nil
 }
@@ -49,6 +54,7 @@ func Load(args []string, help io.Writer) (Config, error) {
 	flags.DurationVar(&cfg.Interval, "interval", 2*time.Second, "интервал между замерами")
 	flags.DurationVar(&cfg.Timeout, "timeout", time.Second, "максимальная длительность одного замера")
 	flags.DurationVar(&cfg.ShutdownTimeout, "shutdown-timeout", 5*time.Second, "сколько ждать завершения работы")
+	flags.StringVar(&cfg.NetworkInterface, "network-interface", "", "имя сетевого интерфейса, пустое значение выбирает интерфейс основного маршрута")
 
 	err := flags.Parse(args)
 	if errors.Is(err, flag.ErrHelp) {
