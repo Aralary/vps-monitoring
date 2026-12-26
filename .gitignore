@@ -43,5 +43,7 @@ diagnostics/
 /bin/
 /vps-agent
 /vps-agent.exe
+/vps-client
+/vps-client.exe
 *.test
 *.test.exe
