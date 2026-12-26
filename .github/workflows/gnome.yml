@@ -8,6 +8,7 @@ on:
       - apps/gnome/**
       - internal/client/**
       - internal/protocol/**
+      - internal/strictjson/**
       - go.mod
       - go.sum
       - cmd/vps-client/**
@@ -18,6 +19,7 @@ on:
       - apps/gnome/**
       - internal/client/**
       - internal/protocol/**
+      - internal/strictjson/**
       - go.mod
       - go.sum
       - cmd/vps-client/**

@@ -5,6 +5,7 @@ on:
     branches: [masters]
   push:
     branches: [masters]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -44,3 +45,11 @@ jobs:
         run: python3 .github/scripts/check_https.py
       - name: Check shutdown signals and closed or blocked output pipes
         run: python3 .github/scripts/check_shutdown.py
+      - name: Assemble and verify the Linux distribution
+        run: bash .github/scripts/package_linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vps-monitoring-linux-amd64
+          path: bin/release/vps-monitoring-linux-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
