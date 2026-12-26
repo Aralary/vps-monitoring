@@ -24,6 +24,9 @@ func Run(ctx context.Context, cfg config.Config, stdout io.Writer) error {
 	if err != nil {
 		return errors.New("не удалось настроить сборщик")
 	}
+	if cfg.API != nil {
+		return serve(ctx, *cfg.API, cfg.ShutdownTimeout, c)
+	}
 	return runCollector(ctx, cfg, c, stdout)
 }
 

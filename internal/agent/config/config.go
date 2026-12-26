@@ -20,6 +20,7 @@ type Config struct {
 	ShutdownTimeout  time.Duration
 	NetworkInterface string
 	Xray             *Xray
+	API              *API
 }
 
 // Validate checks the combined settings after applying file and flag overrides.
@@ -40,18 +41,19 @@ func (cfg Config) Validate() error {
 	case !cfg.Xray.valid():
 		return errors.New("неверные настройки Xray")
 	}
-	return nil
+	return cfg.API.validate(cfg)
 }
 
 // Load resolves explicit flags over a JSON file over built-in defaults.
 // Help is written only on an explicit request and reported as flag.ErrHelp.
 func Load(args []string, help io.Writer) (Config, error) {
 	var cfg Config
-	var path string
+	var path, listen string
 	flags := flag.NewFlagSet("vps-agent", flag.ContinueOnError)
 	// Default diagnostics can echo private arguments or paths.
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&path, "config", "", "путь к файлу настроек JSON")
+	flags.StringVar(&listen, "listen", "", "переопределить адрес HTTPS из раздела api")
 	flags.BoolVar(&cfg.Once, "once", false, "дождаться всех модулей и вывести один снимок")
 	flags.IntVar(&cfg.Count, "count", 0, "число снимков при периодическом опросе (0 без ограничения)")
 	flags.DurationVar(&cfg.Interval, "interval", 2*time.Second, "интервал между замерами")
@@ -62,7 +64,7 @@ func Load(args []string, help io.Writer) (Config, error) {
 	err := flags.Parse(args)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(help, "vps-agent [параметры]")
-		fmt.Fprintln(help, "Выводит один снимок JSON на строку. Флаги имеют приоритет над файлом настроек.")
+		fmt.Fprintln(help, "Выводит JSON или обслуживает HTTPS при наличии api. Флаги имеют приоритет над файлом настроек.")
 		flags.SetOutput(help)
 		flags.PrintDefaults()
 		return Config{}, flag.ErrHelp
@@ -76,6 +78,12 @@ func Load(args []string, help io.Writer) (Config, error) {
 		if err := cfg.loadFile(path, explicit); err != nil {
 			return Config{}, err
 		}
+	}
+	if explicit["listen"] {
+		if cfg.API == nil {
+			return Config{}, errors.New("для -listen нужен раздел api")
+		}
+		cfg.API.Listen = listen
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
