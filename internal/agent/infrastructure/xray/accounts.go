@@ -18,7 +18,7 @@ import (
 
 const maxOutput = 1 << 20
 
-var errAccounts = errors.New("Xray account statistics unavailable")
+var errAccounts = errors.New("xray account statistics unavailable")
 
 // NewAccounts leaves polling disabled until the operator has verified online
 // statistics with an active account. An empty response alone cannot confirm it.

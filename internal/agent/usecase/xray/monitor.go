@@ -36,7 +36,7 @@ type Monitor struct {
 // New accepts nil for either disabled source. Each source must honor its context.
 func New(accounts func(context.Context) (domain.Online, error), tcp func(context.Context) (int, error), interval, timeout time.Duration) (*Monitor, error) {
 	if interval <= 0 || timeout <= 0 {
-		return nil, errors.New("Xray interval and timeout must be positive")
+		return nil, errors.New("xray interval and timeout must be positive")
 	}
 	return &Monitor{
 		accounts: accounts, tcp: tcp, interval: interval, timeout: timeout,
@@ -61,7 +61,7 @@ func (m *Monitor) Wait() { m.calls.Wait() }
 
 func (m *Monitor) start(ctx context.Context, once bool) error {
 	if !m.started.CompareAndSwap(false, true) {
-		return errors.New("Xray monitor already started")
+		return errors.New("xray monitor already started")
 	}
 	var initial, workers sync.WaitGroup
 	if m.accounts != nil {
