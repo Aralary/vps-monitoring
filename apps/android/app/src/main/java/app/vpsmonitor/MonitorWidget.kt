@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 private const val REPEAT = "widget.periodic"
 private const val NOW = "widget.manual"
 private const val REFRESH = "app.vpsmonitor.REFRESH"
+private const val TEST_DATA = "app.vpsmonitor.TEST_DATA"
 private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
 private fun Context.widgets() = AppWidgetManager.getInstance(this)
@@ -31,7 +32,22 @@ private fun Context.lockScreen(widget: Int): Boolean {
     val host = widgets().getAppWidgetOptions(widget).getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY)
     return host and AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD != 0
 }
+private fun Context.canConfigure(widget: Int) =
+    widgets().getAppWidgetInfo(widget)?.provider == ComponentName(this, MonitorWidget::class.java) && !lockScreen(widget)
+
 fun Context.widgetServer(widget: Int) = preferences().getString("widget.$widget", null)
+
+internal data class WidgetChoice(val id: String, val name: String, val demo: Boolean)
+
+internal fun Configuration.widgetChoices(testServers: () -> List<ServerState>): List<WidgetChoice> =
+    if (demo) testServers().map { WidgetChoice(it.id, it.name, true) }
+    else servers.map { WidgetChoice(it.id, it.name, false) }
+
+internal fun widgetStatus(demo: Boolean, status: Status?): String = when {
+    status == null -> "Нажмите для настройки"
+    demo && status == Status.OK -> "●  Тестовые данные"
+    else -> "●  ${status.label}"
+}
 
 internal fun removedWidgets(prefs: Map<String, *>, removed: Set<String>): List<Int> =
     prefs.mapNotNull { (key, value) ->
@@ -50,34 +66,68 @@ class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context
 }
 
 class WidgetSetup : SecureActivity() {
+    private val id by lazy {
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    }
+    private val result by lazy { Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }
+    private var generation = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         setResult(RESULT_CANCELED, result)
-        if (widgets().getAppWidgetInfo(id)?.provider != ComponentName(this, MonitorWidget::class.java) ||
-            lockScreen(id)) {
+    }
+
+    override fun onResume() {
+        super.onResume()
+        load()
+    }
+
+    override fun onPause() {
+        generation++
+        super.onPause()
+    }
+
+    private fun load(selection: WidgetChoice? = null) {
+        if (!canConfigure(id)) {
             finish()
             return
         }
+        val request = ++generation
+        content.removeAllViews()
         content.item(label("Сервер для виджета", 24, bold = true))
+        val hint = label("Проверяем настройки…", color = muted)
+        content.item(hint, top = 10)
         Gateway.io.execute {
             val options = runCatching {
-                val config = Store.load(this)
-                if (config.demo) parseServers(mobile.Mobile.poll("demo")).map { it.id to "${it.name} · демо" }
-                else config.servers.map { it.id to it.name }
+                Store.load(this).widgetChoices { parseServers(mobile.Mobile.poll("demo")) }
             }.getOrDefault(emptyList())
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (options.isEmpty()) content.item(label("Проверьте настройки в приложении", color = peach))
-                options.forEach { (key, name) ->
-                    content.item(action(name, key == widgetServer(id)) {
-                        MonitorWidget.assign(this, id, key)
-                        MonitorWidget.schedule(this, ensureRefresh = true)
-                        setResult(RESULT_OK, result)
-                        finish()
-                    }, top = 14)
+                if (isFinishing || isDestroyed || request != generation) return@runOnUiThread
+                if (!canConfigure(id)) {
+                    finish()
+                    return@runOnUiThread
                 }
+                // A server or the active mode may have changed while the picker was open.
+                if (selection != null && selection in options) {
+                    MonitorWidget.assign(this, id, selection.id)
+                    MonitorWidget.schedule(this, ensureRefresh = true)
+                    setResult(RESULT_OK, result)
+                    finish()
+                    return@runOnUiThread
+                }
+                hint.text = when {
+                    options.isEmpty() -> "Проверьте настройки в приложении"
+                    options.first().demo -> "Тестовые данные"
+                    else -> "Выбор изменит только этот виджет"
+                }
+                if (options.isEmpty()) hint.setTextColor(peach)
+                val current = widgetServer(id)
+                options.forEach { option ->
+                    val choice = action(option.name, option.id == current) { load(option) }
+                    choice.isSelected = option.id == current
+                    content.item(choice, top = 14)
+                }
+                content.item(action("Отмена") { finish() }, top = 20)
             }
         }
     }
@@ -90,9 +140,11 @@ class MonitorWidget : AppWidgetProvider() {
             return
         }
         val widget = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        if (context.lockScreen(widget)) return
+        if (!context.canConfigure(widget)) return
         val update = RemoteViews(context.packageName, R.layout.widget)
-        update.setTextViewText(R.id.state, "Обновление…")
+        // Keep the test data label visible until the previous sample is replaced.
+        val progress = if (intent.getBooleanExtra(TEST_DATA, false)) R.id.time else R.id.state
+        update.setTextViewText(progress, "Обновление…")
         context.widgets().partiallyUpdateAppWidget(widget, update)
         requestIfPlaced(context)
     }
@@ -132,19 +184,28 @@ class MonitorWidget : AppWidgetProvider() {
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, policy, task)
         }
 
-        private fun layout(context: Context, widget: Int, setup: Boolean = false) =
+        private fun launch(context: Context, widget: Int, activity: Class<*>): PendingIntent {
+            val intent = Intent(context, activity)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            // PendingIntent identity includes the component and request code, not extras.
+            return PendingIntent.getActivity(context, widget, intent, FLAGS)
+        }
+
+        private fun layout(context: Context, widget: Int, setup: Boolean, demo: Boolean) =
             RemoteViews(context.packageName, R.layout.widget).apply {
-                val open = Intent(context, if (setup) WidgetSetup::class.java else MainActivity::class.java)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                val pick = launch(context, widget, WidgetSetup::class.java)
                 val refresh = Intent(context, MonitorWidget::class.java).setAction(REFRESH)
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                setOnClickPendingIntent(R.id.open, PendingIntent.getActivity(context, widget, open, FLAGS))
+                    .putExtra(TEST_DATA, demo)
+                setOnClickPendingIntent(R.id.switch_server, pick)
+                setOnClickPendingIntent(R.id.open, if (setup) pick else launch(context, widget, MainActivity::class.java))
                 setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(context, widget, refresh, FLAGS))
             }
 
         @Synchronized
         fun assign(context: Context, widget: Int, key: String) {
+            if (context.widgetServer(widget) == key) return
             context.preferences().edit().putString("widget.$widget", key).apply()
             blank(context, widget, "Обновление…")
         }
@@ -160,25 +221,20 @@ class MonitorWidget : AppWidgetProvider() {
             }
             affected.forEach { changes.remove("widget.$it") }
             changes.apply()
-            affected.forEach { widget ->
-                if (context.lockScreen(widget)) {
-                    blank(context, widget)
-                } else {
-                    val view = RemoteViews(context.packageName, R.layout.widget_empty)
-                    val pick = Intent(context, WidgetSetup::class.java)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                    view.setTextViewText(R.id.message, "Выберите VPS заново")
-                    view.setOnClickPendingIntent(R.id.message, PendingIntent.getActivity(context, widget, pick, FLAGS))
-                    context.widgets().updateAppWidget(widget, view)
-                }
-            }
+            affected.forEach { widget -> blank(context, widget, "Выберите VPS заново") }
         }
 
         // A separate layout prevents a launcher reapplying old metric values.
         @Synchronized
-        private fun blank(context: Context, widget: Int, text: String = "Только на домашнем экране") {
+        private fun blank(context: Context, widget: Int, text: String? = null) {
             val view = RemoteViews(context.packageName, R.layout.widget_empty)
-            view.setTextViewText(R.id.message, text)
+            if (text != null && !context.lockScreen(widget)) {
+                view.setTextViewText(R.id.message, text)
+                view.setOnClickPendingIntent(R.id.message, launch(context, widget, WidgetSetup::class.java))
+            } else {
+                view.setTextViewText(R.id.message, "Только на домашнем экране")
+                view.setOnClickPendingIntent(R.id.message, null)
+            }
             context.widgets().updateAppWidget(widget, view)
         }
 
@@ -193,15 +249,17 @@ class MonitorWidget : AppWidgetProvider() {
                 val server = context.widgetServer(widget)
                 val row = result?.server(server)
                 val data = row?.snapshot
-                val view = layout(context, widget, setup = row == null && result != null)
+                val demo = result?.demo == true
+                val view = layout(context, widget, setup = row == null && result != null, demo = demo)
                 val name = when {
                     result == null -> "Проверьте настройки"
                     row == null -> "Выберите VPS заново"
-                    result.demo -> "${row.name} · демо"
                     else -> row.name
                 }
+                val state = widgetStatus(demo, row?.status)
                 view.setTextViewText(R.id.title, name)
-                view.setTextViewText(R.id.state, row?.let { "●  ${it.status.label}" } ?: "Нажмите для настройки")
+                view.setTextViewText(R.id.state, state)
+                view.setContentDescription(R.id.switch_server, "$name. ${state.removePrefix("●  ")}. Выбрать сервер")
                 view.setTextColor(R.id.state, if (row?.status == Status.OK) mint else peach)
                 val metrics = data?.metrics.orEmpty()
                 val left = metrics.find { it.id == prefs.getString("left.$server", "cpu") } ?: data?.cpu
