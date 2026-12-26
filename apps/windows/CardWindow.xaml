@@ -4,7 +4,7 @@
     Title="VPS Monitoring" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
     Background="Transparent" Foreground="#F4F7FF" FontFamily="Segoe UI" FontSize="15"
     Width="466" SizeToContent="Height" MaxHeight="600" WindowStartupLocation="CenterScreen"
-    UseLayoutRounding="True" PreviewKeyDown="KeyPressed">
+    UseLayoutRounding="True" Typography.NumeralAlignment="Tabular" PreviewKeyDown="KeyPressed">
   <Border Style="{StaticResource Panel}">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top">

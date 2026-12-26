@@ -18,6 +18,7 @@ internal sealed class DesktopSession : IDisposable
 {
     private readonly List<SshTunnel> tunnels = [];
     private byte[]? forwarded;
+    private string? profileDirectory;
     public bool UsesSsh => forwarded != null;
     public Client Client { get; private set; }
 
@@ -34,7 +35,7 @@ internal sealed class DesktopSession : IDisposable
             if (ssh) throw new InvalidDataException();
             return new DesktopSession(executable, null);
         }
-        var session = new DesktopSession(executable, path);
+        var session = new DesktopSession(executable, path) { profileDirectory = directory };
         if (!ssh) return session;
         try
         {
@@ -51,6 +52,40 @@ internal sealed class DesktopSession : IDisposable
         {
             session.Dispose();
             throw;
+        }
+    }
+
+    // Only the automatic profile can use local account names. Match exactly
+    // the bytes read by the running client, including its temporary ports.
+    internal (string File, string Fingerprint)? AccountScope(string id, string? revision)
+    {
+        if (profileDirectory == null || string.IsNullOrEmpty(revision) || id.Length is < 1 or > 32 ||
+            id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-'))) return null;
+        var data = forwarded;
+        if (data == null)
+        {
+            using var file = File.OpenRead(Path.Combine(profileDirectory, "servers.json"));
+            if (file.Length is < 1 or > 65536) return null;
+            data = new byte[file.Length];
+            file.ReadExactly(data);
+        }
+        try
+        {
+            if (Convert.ToHexStringLower(SHA256.HashData(data)[..16]) != revision) return null;
+            using var json = JsonDocument.Parse(data, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            if (!json.RootElement.TryGetProperty("servers", out var servers)) return null;
+            foreach (var server in servers.EnumerateArray())
+            {
+                if (!server.TryGetProperty("id", out var key) || key.GetString() != id ||
+                    !server.TryGetProperty("certificate_der", out var der)) continue;
+                string hash = Convert.ToHexStringLower(SHA256.HashData(der.GetBytesFromBase64()));
+                return (Path.Combine(profileDirectory, "xray-" + id + ".dat"), hash);
+            }
+            return null;
+        }
+        finally
+        {
+            if (forwarded == null) CryptographicOperations.ZeroMemory(data);
         }
     }
 

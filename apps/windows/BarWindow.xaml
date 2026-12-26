@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="VPS Monitoring" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
     Topmost="True" Background="#111F34" Foreground="#F6F8FF" FontFamily="Segoe UI" FontSize="15"
-    Width="480" Height="40" UseLayoutRounding="True">
+    Width="480" Height="40" UseLayoutRounding="True" Typography.NumeralAlignment="Tabular">
   <Border BorderBrush="{StaticResource Rule}" BorderThickness="0,1">
     <DockPanel>
       <Button x:Name="Demo" Click="ChooseConfig" Content="Демо" ToolTip="Выбрать конфигурацию"

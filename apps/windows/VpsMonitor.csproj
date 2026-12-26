@@ -10,6 +10,7 @@
     <GoClient>$(MSBuildProjectDirectory)\obj\vps-client.exe</GoClient>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="VpsMonitor.VisualChecks" />
     <EmbeddedResource Include="$(GoClient)" LogicalName="VpsMonitor.GoClient" />
   </ItemGroup>
   <Target Name="BuildGoClient" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
