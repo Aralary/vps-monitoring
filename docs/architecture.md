@@ -31,7 +31,7 @@ flowchart LR
 
 Для каждого приложения используем одно и то же имя каталога в `cmd/` и `internal/app/`. В `cmd/<имя>/main.go` находится точка входа, в `internal/app/<имя>/` — настройка и запуск приложения. Общие пакеты размещаем отдельно в `internal/`.
 
-Например, [cmd/vps-agent/main.go](../cmd/vps-agent/main.go) вызывает `vpsagent.Run` из [internal/app/vps-agent](../internal/app/vps-agent).
+Например, [cmd/vps-agent/main.go](../cmd/vps-agent/main.go) вызывает только [`app.Start()`](../internal/app/vps-agent/start.go). Эта функция читает параметры запуска, настраивает обработку сигналов ОС и передаёт готовую конфигурацию в `Run`.
 
 ## Доступ к VPS
 

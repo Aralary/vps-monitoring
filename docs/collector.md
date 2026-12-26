@@ -95,7 +95,8 @@ wsl.exe -d Ubuntu -- ./bin/vps-agent -once
 
 | Файл или пакет | За что отвечает |
 | --- | --- |
-| [cmd/vps-agent/main.go](../cmd/vps-agent/main.go) | Вызывает `ParseFlags`, обрабатывает сигналы ОС, передаёт `Config` в `vpsagent.Run` и задаёт код завершения |
+| [cmd/vps-agent/main.go](../cmd/vps-agent/main.go) | Вызывает `app.Start()` |
+| [internal/app/vps-agent/start.go](../internal/app/vps-agent/start.go) | Вызывает `ParseFlags`, обрабатывает сигналы ОС, передаёт `Config` в `Run` и задаёт код завершения |
 | [internal/app/vps-agent/config.go](../internal/app/vps-agent/config.go) | Читает файл, разбирает флаги и проверяет настройки |
 | [internal/app/vps-agent/cli.go](../internal/app/vps-agent/cli.go) | Запускает агент с готовыми настройками, кодирует снимки в JSON и формирует сообщения об ошибках |
 | [internal/app/vps-agent/app.go](../internal/app/vps-agent/app.go) | Подключает источники в `newAgent`, управляет опросом и остановкой |
