@@ -28,9 +28,9 @@ func (o Online) Count() int {
 	return len(o.Aliases) + o.UnlabeledCount
 }
 
-// ValidXrayAccounts allows partial settings until statistics are confirmed.
-func ValidXrayAccounts(binary, server string, confirmed bool, aliases map[string]string) bool {
-	if confirmed && (binary == "" || server == "") {
+// ValidXrayAccounts allows partial settings until account polling is enabled.
+func ValidXrayAccounts(binary, server string, enabled bool, aliases map[string]string) bool {
+	if enabled && (binary == "" || server == "") {
 		return false
 	}
 	if binary != "" && (!filepath.IsAbs(binary) || strings.ContainsRune(binary, 0)) {

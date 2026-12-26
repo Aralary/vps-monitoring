@@ -26,21 +26,22 @@ type Monitor struct {
 	ready    chan struct{}
 	calls    sync.WaitGroup
 
-	mu       sync.RWMutex
-	online   domain.Online
-	valid    bool
-	tcpCount int
-	tcpAt    time.Time
+	mu          sync.RWMutex
+	online      domain.Online
+	valid       bool
+	waitForUser bool
+	tcpCount    int
+	tcpAt       time.Time
 }
 
 // New accepts nil for either disabled source. Each source must honor its context.
-func New(accounts func(context.Context) (domain.Online, error), tcp func(context.Context) (int, error), interval, timeout time.Duration) (*Monitor, error) {
+func New(accounts func(context.Context) (domain.Online, error), tcp func(context.Context) (int, error), interval, timeout time.Duration, waitForUser bool) (*Monitor, error) {
 	if interval <= 0 || timeout <= 0 {
 		return nil, errors.New("xray interval and timeout must be positive")
 	}
 	return &Monitor{
 		accounts: accounts, tcp: tcp, interval: interval, timeout: timeout,
-		ready: make(chan struct{}),
+		ready: make(chan struct{}), waitForUser: waitForUser,
 	}, nil
 }
 
@@ -91,11 +92,13 @@ func (m *Monitor) start(ctx context.Context, once bool) error {
 func (m *Monitor) setAccounts(o domain.Online, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.valid = ok && o.UnlabeledCount >= 0
+	// Only a successful, timely nonempty sample can confirm an unverified source.
+	m.valid = ok && o.UnlabeledCount >= 0 && (!m.waitForUser || o.Count() > 0)
 	if !m.valid {
 		m.online = domain.Online{SampledAt: m.online.SampledAt}
 		return
 	}
+	m.waitForUser = false
 	o.Aliases = slices.Clone(o.Aliases)
 	o.SampledAt = time.Now()
 	m.online = o

@@ -20,13 +20,12 @@ const maxOutput = 1 << 20
 
 var errAccounts = errors.New("xray account statistics unavailable")
 
-// NewAccounts leaves polling disabled until the operator has verified online
-// statistics with an active account. An empty response alone cannot confirm it.
-func NewAccounts(binary, server string, confirmed bool, aliases map[string]string) (func(context.Context) (domain.Online, error), error) {
-	if !domain.ValidXrayAccounts(binary, server, confirmed, aliases) {
+// NewAccounts reads a single sample. The monitor decides when to publish it.
+func NewAccounts(binary, server string, enabled bool, aliases map[string]string) (func(context.Context) (domain.Online, error), error) {
+	if !domain.ValidXrayAccounts(binary, server, enabled, aliases) {
 		return nil, errors.New("invalid Xray account settings")
 	}
-	if !confirmed {
+	if !enabled {
 		return nil, nil
 	}
 	aliases = maps.Clone(aliases)

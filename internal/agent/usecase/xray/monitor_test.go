@@ -21,7 +21,7 @@ func TestOnceSharesOneSampleAndExpiresEachReading(t *testing.T) {
 		}, func(context.Context) (int, error) {
 			time.Sleep(2 * time.Second)
 			return 0, nil
-		}, 2*time.Second, 3*time.Second)
+		}, 2*time.Second, 3*time.Second, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,6 +68,63 @@ func TestOnceSharesOneSampleAndExpiresEachReading(t *testing.T) {
 	})
 }
 
+func TestWaitForFirstUser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		read := func(context.Context) (domain.Online, error) {
+			switch time.Since(start) {
+			case 10 * time.Second, 40 * time.Second:
+				return domain.Online{UnlabeledCount: 1}, errors.New("failed sample")
+			case 30 * time.Second:
+				return domain.Online{UnlabeledCount: 1}, nil
+			}
+			return domain.Online{Aliases: []string{}}, nil
+		}
+		m, err := xray.New(read, func(context.Context) (int, error) { return 2, nil }, time.Second, time.Second, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- m.Run(ctx) }()
+		<-m.Ready()
+		for i, want := range []int{-1, -1, -1, 1, -1, 0} {
+			if i > 0 {
+				time.Sleep(10 * time.Second)
+				synctest.Wait()
+			}
+			s := m.Snapshot()
+			o, ok := m.Online()
+			if s.EstablishedTCP == nil || *s.EstablishedTCP != 2 {
+				t.Fatal("waiting for a user affected TCP")
+			}
+			if want < 0 {
+				if ok || s.OnlineAccounts != nil || (i < 3 && s.AccountsSampledAt != nil) {
+					t.Fatalf("premature or failed reading exposed at step %d", i)
+				}
+			} else if !ok || o.Count() != want || s.OnlineAccounts == nil || *s.OnlineAccounts != want {
+				t.Fatalf("missing valid reading at step %d", i)
+			}
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		m.Wait()
+		for _, waiting := range []bool{true, false} {
+			fresh, err := xray.New(read, nil, time.Second, time.Second, waiting)
+			if err != nil || fresh.Once(t.Context()) != nil {
+				t.Fatal("fresh monitor failed")
+			}
+			_, ok := fresh.Online()
+			if ok == waiting {
+				t.Fatal("only preconfirmed statistics should publish an initial zero")
+			}
+		}
+	})
+}
+
 func TestIndependentFailuresAndRecovery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now().UTC()
@@ -86,7 +143,7 @@ func TestIndependentFailuresAndRecovery(t *testing.T) {
 				return 99, failed
 			}
 			return int(time.Since(start).Seconds()), nil
-		}, 2*time.Second, time.Second)
+		}, 2*time.Second, time.Second, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +193,7 @@ func TestTimeoutDoesNotOverlapOrPublishLateResults(t *testing.T) {
 			return domain.Online{UnlabeledCount: 1}, nil
 		}, func(context.Context) (int, error) {
 			return int(time.Since(start).Seconds()), nil
-		}, 2*time.Second, time.Second)
+		}, 2*time.Second, time.Second, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -174,7 +231,7 @@ func TestDisabledAndCanceledSources(t *testing.T) {
 				return 0, nil
 			}
 		}
-		m, err := xray.New(nil, read, time.Second, time.Second)
+		m, err := xray.New(nil, read, time.Second, time.Second, false)
 		if err != nil {
 			t.Fatal(err)
 		}

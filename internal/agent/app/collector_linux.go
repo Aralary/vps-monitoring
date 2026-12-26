@@ -26,7 +26,7 @@ func newCollector(cfg config.Config) (*usecase.Host, error) {
 	if x == nil {
 		x = &config.Xray{}
 	}
-	accounts, err := xray.NewAccounts(x.Binary, x.StatsServer, x.Confirmed, x.Aliases)
+	accounts, err := xray.NewAccounts(x.Binary, x.StatsServer, x.PollAccounts(), x.Aliases)
 	if err != nil {
 		return nil, err
 	}
@@ -34,7 +34,7 @@ func newCollector(cfg config.Config) (*usecase.Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	stats, err := monitor.New(accounts, tcp, cfg.Interval, cfg.Timeout)
+	stats, err := monitor.New(accounts, tcp, cfg.Interval, cfg.Timeout, x.WaitForUser)
 	if err != nil {
 		return nil, err
 	}
