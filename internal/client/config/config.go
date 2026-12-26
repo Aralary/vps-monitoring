@@ -3,6 +3,8 @@ package config
 
 import (
 	"bytes"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -19,9 +21,15 @@ const MaxSize = 64 << 10
 
 var ErrConfig = errors.New("проверьте приватный файл серверов")
 
+type profile struct {
+	domain.Server
+	// Distinguish an omitted field from null and an empty string.
+	CertificateDER json.RawMessage `json:"certificate_der"`
+}
+
 func Parse(r io.Reader) ([]domain.Server, error) {
 	var file struct {
-		Servers []domain.Server `json:"servers"`
+		Servers []profile `json:"servers"`
 	}
 	data, err := io.ReadAll(io.LimitReader(r, MaxSize+1))
 	if err != nil || len(data) > MaxSize || !strictjson.UniqueFields(data, "") {
@@ -33,14 +41,31 @@ func Parse(r io.Reader) ([]domain.Server, error) {
 		return nil, ErrConfig
 	}
 	ids, secrets := make(map[string]bool), make(map[string]bool)
+	servers := make([]domain.Server, len(file.Servers))
 	for i, s := range file.Servers {
 		if !domain.ValidID(s.ID) || !domain.Label(s.Name, 48) || ids[s.ID] || secrets[s.Token] || !protocol.ValidToken(s.Token) || !validURL(s.URL) {
 			return nil, ErrConfig
 		}
 		ids[s.ID], secrets[s.Token] = true, true
-		file.Servers[i].URL = strings.TrimSuffix(s.URL, "/")
+		if s.CertificateDER != nil {
+			var encoded string
+			if json.Unmarshal(s.CertificateDER, &encoded) != nil || encoded == "" {
+				return nil, ErrConfig
+			}
+			der, err := base64.StdEncoding.DecodeString(encoded)
+			if err != nil || base64.StdEncoding.EncodeToString(der) != encoded {
+				return nil, ErrConfig
+			}
+			leaf, err := x509.ParseCertificate(der)
+			if err != nil || leaf.IsCA {
+				return nil, ErrConfig
+			}
+			s.Certificate = leaf
+		}
+		s.URL = strings.TrimSuffix(s.URL, "/")
+		servers[i] = s.Server
 	}
-	return file.Servers, nil
+	return servers, nil
 }
 
 func validURL(raw string) bool {

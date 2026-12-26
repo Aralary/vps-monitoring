@@ -27,7 +27,7 @@ func Open(settings io.Reader, synthetic bool) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	reader := https.New()
+	reader := https.New(servers...)
 	return &Client{Monitor: usecase.New(servers, reader), close: reader.Close}, nil
 }
 

@@ -2,6 +2,7 @@
 package domain
 
 import (
+	"crypto/x509"
 	"regexp"
 	"strings"
 	"unicode"
@@ -16,6 +17,8 @@ type Server struct {
 	Name  string `json:"name"`
 	URL   string `json:"url"`
 	Token string `json:"token"`
+	// Certificate is the private profile's only trusted leaf, or nil for system trust.
+	Certificate *x509.Certificate `json:"-"`
 }
 
 var serverID = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
