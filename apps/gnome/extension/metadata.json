@@ -1,0 +1,10 @@
+{
+    "uuid": "vps-monitoring@aralary.github.io",
+    "name": "Мониторинг VPS",
+    "description": "Состояние серверов, графики нагрузки и статистика Xray в верхней панели.",
+    "shell-version": ["49", "50", "51"],
+    "session-modes": ["user"],
+    "settings-schema": "org.gnome.shell.extensions.vps-monitoring",
+    "url": "https://github.com/Aralary/vps-monitoring",
+    "version": 1
+}
