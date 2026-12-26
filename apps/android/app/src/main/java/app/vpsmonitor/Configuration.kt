@@ -9,10 +9,17 @@ import java.util.Base64
 import java.util.UUID
 
 // Avoid generated toString() for objects holding connection details.
-class Server(val id: String, val name: String, val url: String, val token: String, val certificateDer: String = "") {
+class Server(
+    val id: String, val name: String, val url: String, val token: String,
+    val certificateDer: String = "", val xrayNames: XrayNames = XrayNames.empty
+) {
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("url", url).put("token", token)
         .apply { if (certificateDer.isNotEmpty()) put("certificate_der", certificateDer) }
+
+    fun stored(): JSONObject = json().apply {
+        if (xrayNames.size > 0) put("local_xray_names", xrayNames.editorText())
+    }
 }
 
 // Check the profile format only. Go verifies the server name and validity during TLS.
@@ -29,7 +36,15 @@ private fun validCertificate(text: String): Boolean {
 class Configuration(val servers: List<Server> = emptyList(), val demo: Boolean = servers.isEmpty()) {
     private fun json() = JSONObject().put("servers", JSONArray(servers.map { it.json() }))
     fun clientConfig() = if (demo) "demo" else json().toString()
-    fun storedConfig(): String = json().put("demo", demo).toString()
+    fun storedConfig(): String = JSONObject().put("servers", JSONArray(servers.map { it.stored() }))
+        .put("demo", demo).toString()
+
+    fun withNames(server: Server, names: XrayNames) = Configuration(servers.map {
+        if (it === server) Server(it.id, it.name, it.url, it.token, it.certificateDer, names) else it
+    }, demo)
+
+    fun namesFor(id: String): XrayNames = if (demo) XrayNames.examples
+        else servers.singleOrNull { it.id == id }?.xrayNames ?: XrayNames.empty
 
     fun edited(old: Server?, name: String, url: String, token: String, certificateDer: String = ""): Configuration? {
         val retained = old?.takeIf {
@@ -37,7 +52,8 @@ class Configuration(val servers: List<Server> = emptyList(), val demo: Boolean =
         }
         if (old != null && retained == null && (token.isBlank() || token == old.token)) return null
         val id = retained?.id ?: UUID.randomUUID().toString().replace("-", "")
-        val server = Server(id, name, url, token.ifEmpty { retained?.token.orEmpty() }, certificateDer)
+        val server = Server(id, name, url, token.ifEmpty { retained?.token.orEmpty() }, certificateDer,
+            retained?.xrayNames ?: XrayNames.empty)
         val updated = if (old == null) servers + server else servers.map { if (it.id == old.id) server else it }
         return Configuration(updated, demo && servers.isNotEmpty())
     }
@@ -76,7 +92,11 @@ class Configuration(val servers: List<Server> = emptyList(), val demo: Boolean =
                 val cert = if (row.has("certificate_der")) {
                     row.getString("certificate_der").also { require(it.isNotEmpty()) }
                 } else ""
-                Server(row.getString("id"), row.getString("name"), row.getString("url"), row.getString("token"), cert)
+                val labels = if (row.has("local_xray_names")) {
+                    requireNotNull(XrayNames.parse(row.getString("local_xray_names")))
+                } else XrayNames.empty
+                Server(row.getString("id"), row.getString("name"), row.getString("url"), row.getString("token"),
+                    cert, labels)
             }
             return Configuration(servers, json.getBoolean("demo")).also { require(it.problem() == null) }
         }

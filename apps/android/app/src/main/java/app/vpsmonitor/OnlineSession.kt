@@ -1,5 +1,9 @@
 package app.vpsmonitor
 
+// Match the maximum age of the Go client's private response, including UI queue delays.
+internal fun onlineRemaining(sampled: Long, now: Long): Long =
+    30_000L - (now - sampled).coerceIn(0L, 30_000L)
+
 // Each request gets a distinct object, including close/reopen on the same sample.
 // No aliases or response body are retained here.
 class OnlineSession {

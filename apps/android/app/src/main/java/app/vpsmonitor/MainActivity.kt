@@ -34,6 +34,10 @@ class MainActivity : SecureActivity() {
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java)!! }
 
     private val tick = Runnable { refresh() }
+    private val expireAccounts = Runnable {
+        privateArea.removeAllViews()
+        privateArea.item(label(Status.STALE.label, color = peach))
+    }
     private val networkMonitor = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = networkChanged(network)
         override fun onLost(network: Network) {
@@ -152,6 +156,7 @@ class MainActivity : SecureActivity() {
     }
 
     private fun forgetAccounts() {
+        clock.removeCallbacks(expireAccounts)
         session.close()
         if (this::privateArea.isInitialized) privateArea.removeAllViews()
     }
@@ -204,10 +209,9 @@ class MainActivity : SecureActivity() {
         content.item(strip)
         content.item(row().apply {
             item(column().apply {
-                val suffix = if (dashboard?.demo == true) " · демо" else ""
-                item(label(current.name + suffix, 25, bold = true))
+                item(label(current.name, 25, bold = true))
                 val color = if (current.status == Status.OK) mint else peach
-                item(label("●  ${current.status.label}", 15, color), top = 3)
+                item(label(widgetStatus(dashboard?.demo == true, current.status), 15, color), top = 3)
             }, 1f)
             item(ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.refresh)
@@ -311,11 +315,13 @@ class MainActivity : SecureActivity() {
         val time = snap?.accountsTime?.takeIf { snap.accounts != null && unlocked() }
         val ticket = session.next(server.id, time)
         if (time == null) {
+            clock.removeCallbacks(expireAccounts)
             privateArea.removeAllViews()
             privateArea.item(label("Статистика Xray недоступна", color = peach))
             return
         }
         if (ticket == null) return
+        clock.removeCallbacks(expireAccounts)
         privateArea.removeAllViews()
         privateArea.item(label("Запрашиваем список…", color = muted))
         Gateway.io.execute {
@@ -334,8 +340,17 @@ class MainActivity : SecureActivity() {
                     privateArea.item(label(error, color = peach))
                     return@post
                 }
+                val remaining = onlineRemaining(accounts.sampled, System.currentTimeMillis())
+                if (remaining == 0L) {
+                    expireAccounts.run()
+                    return@post
+                }
+                clock.postDelayed(expireAccounts, remaining)
                 privateArea.item(label("Кто онлайн", 21, bold = true))
                 privateArea.item(label(timestamp(accounts.sampled), 12, muted), top = 4)
+                if (dashboard?.demo == true) {
+                    privateArea.item(label("Это примеры. Для своего списка подключите VPS в настройках.", 13, muted), top = 8)
+                }
                 accounts.names.forEachIndexed { index, alias ->
                     privateArea.item(row().apply {
                         val initial = if (alias.isEmpty()) "?" else String(Character.toChars(alias.codePointAt(0))).uppercase()

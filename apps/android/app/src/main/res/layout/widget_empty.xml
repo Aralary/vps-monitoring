@@ -5,6 +5,8 @@
     android:layout_height="match_parent"
     android:gravity="center"
     android:padding="16dp"
+    android:drawableTop="@drawable/pulse"
+    android:drawablePadding="8dp"
     android:text="@string/app_name"
     android:textColor="#C5D5E7"
     android:textSize="15sp"

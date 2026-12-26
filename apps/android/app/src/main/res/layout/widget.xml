@@ -4,89 +4,108 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center_vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="4dp"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="6dp"
     android:background="@drawable/widget_bg">
+
+    <!-- At 120dp the header, readings and footer have 37, 50 and 22dp respectively. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="34"
+        android:layout_weight="37"
+        android:baselineAligned="false"
         android:gravity="center_vertical">
-        <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginEnd="9dp"
-            android:src="@drawable/pulse"
-            android:importantForAccessibility="no" />
-        <LinearLayout style="@style/WidgetColumn">
-            <TextView android:id="@+id/title" style="@style/WidgetText"
-                android:text="@string/app_name" android:textStyle="bold"
-                android:textColor="#FFFFFF" android:textSize="15sp" android:includeFontPadding="false" />
-            <TextView android:id="@+id/state" style="@style/WidgetText"
-                android:textColor="#78F5D6" android:textSize="11sp" android:includeFontPadding="false" />
+        <LinearLayout
+            android:id="@+id/switch_server"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:background="?android:attr/selectableItemBackground">
+            <ImageView
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="8dp"
+                android:src="@drawable/pulse"
+                android:importantForAccessibility="no" />
+            <LinearLayout style="@style/WidgetColumn">
+                <TextView android:id="@+id/title" style="@style/WidgetText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="0dp" android:layout_weight="4"
+                    android:gravity="bottom|start"
+                    android:text="@string/app_name" android:textStyle="bold"
+                    android:textColor="#F4F8FF" android:textSize="16sp"
+                    android:autoSizeMaxTextSize="16sp"
+                    android:drawableEnd="@drawable/widget_chevron" android:drawablePadding="4dp" />
+                <TextView android:id="@+id/state" style="@style/WidgetText"
+                    android:layout_height="0dp" android:layout_weight="3"
+                    android:gravity="top|start" android:textColor="#74F5D6" />
+            </LinearLayout>
         </LinearLayout>
         <ImageButton
             android:id="@+id/refresh"
             android:layout_width="44dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="-8dp"
-            android:padding="5dp"
+            android:layout_marginEnd="-6dp"
+            android:padding="7dp"
             android:scaleType="centerInside"
             android:src="@drawable/refresh"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/refresh" />
     </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="1dp"
+        android:background="#35516E" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="43"
-        android:gravity="center_vertical">
-        <LinearLayout style="@style/WidgetColumn" android:paddingEnd="14dp">
-            <TextView android:id="@+id/left_label" style="@style/WidgetText"
-                android:includeFontPadding="false" android:text="CPU" />
-            <TextView android:id="@+id/left_value" style="@style/WidgetText"
-                android:text="—" android:textColor="#78F5D6" android:textStyle="bold"
-                android:includeFontPadding="false" android:textSize="19sp" />
-            <ProgressBar android:id="@+id/left_bar" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="5dp"
-                android:progressTint="#78F5D6" android:progressBackgroundTint="#385064" />
+        android:layout_weight="50"
+        android:baselineAligned="false">
+        <LinearLayout style="@style/WidgetColumn" android:paddingEnd="10dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+                android:layout_weight="28" android:baselineAligned="false">
+                <TextView android:id="@+id/left_label" style="@style/WidgetLabel" android:text="CPU" />
+                <TextView android:id="@+id/left_value" style="@style/WidgetValue"
+                    android:text="—" android:textColor="#74F5D6" />
+            </LinearLayout>
+            <ProgressBar android:id="@+id/left_bar" style="@style/WidgetMeter"
+                android:progressTint="#74F5D6" />
+            <TextView android:id="@+id/rx" style="@style/WidgetText"
+                android:layout_height="0dp" android:layout_weight="19"
+                android:text="↓ — Мбит/с" android:textColor="#86E9D9" />
         </LinearLayout>
-        <TextView android:layout_width="1dp" android:layout_height="32dp" android:background="#385064" />
-        <LinearLayout style="@style/WidgetColumn" android:paddingStart="14dp">
-            <TextView android:id="@+id/right_label" style="@style/WidgetText"
-                android:includeFontPadding="false" android:text="RAM" />
-            <TextView android:id="@+id/right_value" style="@style/WidgetText"
-                android:text="—" android:textColor="#D0B7FF" android:textStyle="bold"
-                android:includeFontPadding="false" android:textSize="19sp" />
-            <ProgressBar android:id="@+id/right_bar" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="5dp"
-                android:progressTint="#D0B7FF" android:progressBackgroundTint="#385064" />
+        <FrameLayout android:layout_width="1dp" android:layout_height="match_parent"
+            android:layout_marginVertical="6dp" android:background="#35516E" />
+        <LinearLayout style="@style/WidgetColumn" android:paddingStart="10dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+                android:layout_weight="28" android:baselineAligned="false">
+                <TextView android:id="@+id/right_label" style="@style/WidgetLabel" android:text="RAM" />
+                <TextView android:id="@+id/right_value" style="@style/WidgetValue"
+                    android:text="—" android:textColor="#C7B5FF" />
+            </LinearLayout>
+            <ProgressBar android:id="@+id/right_bar" style="@style/WidgetMeter"
+                android:progressTint="#C7B5FF" />
+            <TextView android:id="@+id/tx" style="@style/WidgetText"
+                android:layout_height="0dp" android:layout_weight="19"
+                android:text="↑ — Мбит/с" android:textColor="#D3C6FF" />
         </LinearLayout>
     </LinearLayout>
-    <TextView android:layout_width="match_parent" android:layout_height="1dp" android:background="#385064" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="18"
-        android:gravity="center_vertical">
-        <TextView android:id="@+id/rx" style="@style/WidgetText"
-            android:layout_width="0dp" android:layout_weight="1" android:textColor="#78F5D6"
-            android:includeFontPadding="false" android:text="↓ — Мбит/с" />
-        <TextView android:id="@+id/tx" style="@style/WidgetText"
-            android:layout_width="0dp" android:layout_weight="1" android:textColor="#D0B7FF"
-            android:paddingStart="14dp" android:includeFontPadding="false" android:text="↑ — Мбит/с" />
-    </LinearLayout>
-    <TextView android:layout_width="match_parent" android:layout_height="1dp" android:background="#385064" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="17"
-        android:gravity="center_vertical">
+        android:layout_weight="22"
+        android:baselineAligned="false"
+        android:background="@drawable/widget_footer"
+        android:paddingHorizontal="8dp">
         <TextView android:id="@+id/xray" style="@style/WidgetText"
-            android:layout_width="0dp" android:layout_weight="1" android:textSize="11sp"
-            android:includeFontPadding="false" android:text="Xray · — онлайн · — TCP" />
+            android:layout_width="0dp" android:layout_weight="7"
+            android:text="Xray · — онлайн · — TCP"
+            android:fontFamily="sans-serif-medium" android:textColor="#E0ECFF" />
         <TextView android:id="@+id/time" style="@style/WidgetText"
-            android:includeFontPadding="false" android:textSize="11sp" android:textColor="#FFFFFF" />
+            android:layout_width="0dp" android:layout_weight="3" android:layout_marginStart="4dp"
+            android:gravity="end|center_vertical" android:autoSizeMaxTextSize="11sp"
+            android:fontFeatureSettings="tnum" />
     </LinearLayout>
 </LinearLayout>

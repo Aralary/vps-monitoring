@@ -34,9 +34,11 @@ object Gateway {
 
     fun online(context: Context, id: String, visible: () -> Boolean): Pair<Status, Accounts?> {
         return runCatching {
-            val config = Store.load(context).clientConfig()
+            val config = Store.load(context)
             if (!visible()) return Status.UNAVAILABLE to null
-            parseAccounts(Mobile.online(config, id), id)
+            val (status, accounts) = parseAccounts(Mobile.online(config.clientConfig(), id), id)
+            if (!visible()) return Status.UNAVAILABLE to null
+            status to accounts?.let { config.namesFor(id).resolve(it) }
         }.getOrDefault(Status.INVALID to null)
     }
 }

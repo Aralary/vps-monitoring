@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">VPS Monitoring</string>
     <string name="refresh">Обновить</string>
-    <string name="widget_description">Загрузка, трафик и Xray одной VPS. Нажмите для подробностей.</string>
+    <string name="widget_description">Нажмите на название, чтобы выбрать VPS, или на показатели, чтобы открыть подробности.</string>
     <style name="MonitorTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#0B1520</item>
         <item name="android:colorAccent">#78F5D6</item>
@@ -11,17 +11,44 @@
         <item name="android:fontFamily">sans</item>
     </style>
     <style name="WidgetText">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">#C5D5E7</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textColor">#C5D7EC</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9sp</item>
+        <item name="android:autoSizeMaxTextSize">12sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
     </style>
     <style name="WidgetColumn">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
         <item name="android:orientation">vertical</item>
+    </style>
+    <style name="WidgetLabel" parent="WidgetText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">2</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.03</item>
+    </style>
+    <style name="WidgetValue" parent="WidgetText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">3</item>
+        <item name="android:gravity">end|center_vertical</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:autoSizeMaxTextSize">24sp</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+    <style name="WidgetMeter" parent="android:style/Widget.ProgressBar.Horizontal">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">3dp</item>
+        <item name="android:progressDrawable">@drawable/widget_progress</item>
+        <item name="android:indeterminateOnly">false</item>
     </style>
 </resources>
