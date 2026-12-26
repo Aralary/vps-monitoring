@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-	"maps"
 	"sync"
 	"time"
 
@@ -10,9 +9,8 @@ import (
 )
 
 type reading struct {
-	module registered
-	values map[string]float64
-	at     time.Time
+	apply update
+	at    time.Time
 }
 
 // Once attempts every source once in parallel. A timeout counts as a completed
@@ -24,22 +22,19 @@ func (c *Collector) Once(ctx context.Context) (domain.Snapshot, error) {
 	if !c.started.CompareAndSwap(false, true) {
 		return domain.Snapshot{}, errAlreadyStarted
 	}
-	var workers sync.WaitGroup
-	for _, module := range c.modules {
-		workers.Go(func() {
-			r, _ := c.sample(ctx, module)
-			c.update(module, r.values, r.at)
-		})
+	var all []*probe
+	for _, g := range c.groups {
+		all = append(all, g.probes...)
 	}
-	workers.Wait()
+	c.publish(c.sampleAll(ctx, all))
 	if err := ctx.Err(); err != nil {
 		return domain.Snapshot{}, err
 	}
 	return c.Snapshot(), nil
 }
 
-// Run starts each module immediately, then polls on its own interval.
-// The optional emit callback receives snapshots serially, once per module
+// Run starts each group immediately, then polls on its own interval.
+// The optional emit callback receives snapshots serially, once per group
 // update. It should return promptly. A Collector can only be run once.
 func (c *Collector) Run(ctx context.Context, emit func(domain.Snapshot) error) error {
 	if !c.started.CompareAndSwap(false, true) {
@@ -51,9 +46,9 @@ func (c *Collector) Run(ctx context.Context, emit func(domain.Snapshot) error) e
 		cancel()
 		workers.Wait()
 	}()
-	updates := make(chan reading)
-	for _, module := range c.modules {
-		workers.Go(func() { c.poll(ctx, module, updates) })
+	updates := make(chan []reading)
+	for _, g := range c.groups {
+		workers.Go(func() { c.poll(ctx, g, updates) })
 	}
 	for {
 		select {
@@ -63,7 +58,7 @@ func (c *Collector) Run(ctx context.Context, emit func(domain.Snapshot) error) e
 			if ctx.Err() != nil {
 				return nil
 			}
-			c.update(r.module, r.values, r.at)
+			c.publish(r)
 			if emit != nil {
 				if err := emit(c.Snapshot()); err != nil {
 					return err
@@ -73,29 +68,30 @@ func (c *Collector) Run(ctx context.Context, emit func(domain.Snapshot) error) e
 	}
 }
 
-// Wait waits for outstanding Source.Collect calls, including timed-out calls.
+// Wait waits for outstanding source calls, including timed-out calls.
 // Call it only after Once or Run returns and all pollers have stopped.
 // A source that ignores cancellation can block Wait indefinitely.
 func (c *Collector) Wait() {
 	c.calls.Wait()
 }
 
-func (c *Collector) poll(ctx context.Context, m registered, updates chan<- reading) {
-	ticker := time.NewTicker(m.Interval)
+func (c *Collector) poll(ctx context.Context, g group, updates chan<- []reading) {
+	ticker := time.NewTicker(g.interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
-		r, pending := c.sample(ctx, m)
+		r := c.sampleAll(ctx, g.probes)
 		select {
 		case updates <- r:
 		case <-ctx.Done():
 			return
 		}
 
-		// If a source ignores cancellation, publish a failed reading on time
-		// but never start a second call or accept the late result.
-		if pending != nil {
+		// A standalone module publishes once per attempt. While its late call
+		// drains there are no other readings to publish on the next tick.
+		if len(g.probes) == 1 && g.probes[0].pending != nil {
 			select {
-			case <-pending:
+			case <-g.probes[0].pending:
+				g.probes[0].pending = nil
 			case <-ctx.Done():
 				return
 			}
@@ -108,27 +104,41 @@ func (c *Collector) poll(ctx context.Context, m registered, updates chan<- readi
 	}
 }
 
-// The buffered channel lets a late source finish even after shutdown.
-func (c *Collector) sample(ctx context.Context, m registered) (reading, <-chan map[string]float64) {
-	attempt, cancel := context.WithTimeout(ctx, m.Timeout)
-	defer cancel()
-	done := make(chan map[string]float64, 1)
-	c.calls.Go(func() {
-		values, err := m.Source.Collect(attempt)
-		if err != nil {
-			values = nil
+func (c *Collector) sampleAll(ctx context.Context, probes []*probe) []reading {
+	results := make([]reading, len(probes))
+	var workers sync.WaitGroup
+	for i, p := range probes {
+		workers.Go(func() { results[i] = c.sample(ctx, p) })
+	}
+	workers.Wait()
+	return results
+}
+
+// Only the group's poller touches pending. An uncooperative source cannot
+// overlap itself or prevent the other probes from running on the next tick.
+func (c *Collector) sample(ctx context.Context, p *probe) reading {
+	if p.pending != nil {
+		select {
+		case <-p.pending:
+			p.pending = nil
+		default:
+			return reading{p.missing, time.Now().UTC()}
 		}
-		done <- maps.Clone(values)
-	})
+	}
+	attempt, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	done := make(chan update, 1)
+	c.calls.Go(func() { done <- p.read(attempt) })
 	select {
-	case values := <-done:
+	case apply := <-done:
 		now := time.Now()
 		deadline, _ := attempt.Deadline()
-		if attempt.Err() != nil || !now.Before(deadline) {
-			values = nil
+		if apply == nil || attempt.Err() != nil || !now.Before(deadline) {
+			apply = p.missing
 		}
-		return reading{m, values, now.UTC()}, nil
+		return reading{apply, now.UTC()}
 	case <-attempt.Done():
-		return reading{m, nil, time.Now().UTC()}, done
+		p.pending = done
+		return reading{p.missing, time.Now().UTC()}
 	}
 }

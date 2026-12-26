@@ -13,3 +13,10 @@ type Source interface {
 	Describe() []domain.Descriptor
 	Collect(context.Context) (map[string]float64, error)
 }
+
+// SystemSources supplies the basic fields of a system snapshot.
+type SystemSources struct {
+	CPU     func(context.Context) (float64, error)
+	Memory  func(context.Context) (used, total uint64, err error)
+	Network func(context.Context) (*domain.Network, error)
+}

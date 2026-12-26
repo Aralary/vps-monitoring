@@ -9,7 +9,6 @@ import (
 
 	"github.com/Aralary/vps-monitoring/internal/agent/config"
 	"github.com/Aralary/vps-monitoring/internal/agent/delivery/cli"
-	"github.com/Aralary/vps-monitoring/internal/agent/infrastructure/uptime"
 	"github.com/Aralary/vps-monitoring/internal/agent/usecase"
 )
 
@@ -22,11 +21,7 @@ func Run(ctx context.Context, cfg config.Config, stdout io.Writer) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
-	c, err := usecase.New(usecase.Module{
-		Source:   uptime.New(),
-		Interval: cfg.Interval,
-		Timeout:  cfg.Timeout,
-	})
+	c, err := newCollector(cfg)
 	if err != nil {
 		return errors.New("не удалось настроить сборщик")
 	}

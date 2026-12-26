@@ -174,8 +174,10 @@ func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 		defer cancel()
 		done := make(chan error, 1)
 		var timeoutPublished bool
+		var updates int
 		go func() {
 			done <- c.Run(ctx, func(s domain.Snapshot) error {
+				updates++
 				if time.Since(start) == time.Second {
 					timeoutPublished = true
 				}
@@ -189,6 +191,9 @@ func TestRunIsolatesTimeoutAndDiscardsLateResult(t *testing.T) {
 		synctest.Wait()
 		if got := calls.Load(); !timeoutPublished || got != 1 {
 			t.Errorf("timeout published = %t, slow calls = %d, want true and 1", timeoutPublished, got)
+		}
+		if updates != 4 {
+			t.Errorf("got %d updates, want three fast readings and one timeout", updates)
 		}
 		metrics := c.Snapshot().Metrics
 		if metrics[0].Value != nil || metrics[0].SampledAt != nil {
