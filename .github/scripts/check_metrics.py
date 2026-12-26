@@ -17,7 +17,8 @@ def nonnegative(value):
 def check_host(snapshot, first):
     require(snapshot["sampled_at"].endswith("Z"), "sampled_at")
     cpu = snapshot["cpu_percent"]
-    require(cpu is None if first else nonnegative(cpu) and cpu <= 100, "cpu_percent")
+    # A counter reset (including a decrease in iowait) needs a fresh baseline.
+    require(cpu is None or (not first and nonnegative(cpu) and cpu <= 100), "cpu_percent")
 
     memory = snapshot["memory"]
     used, total = memory["used_bytes"], memory["total_bytes"]
@@ -54,6 +55,7 @@ if auto["network"] is not None:  # A default route is optional.
 
 print("Checking three demo snapshots on loopback", flush=True)
 demo = snapshots(3, "-config", "configs/vps-agent.demo.json", "-network-interface", "lo")
+require(any(frame["cpu_percent"] is not None for frame in demo[1:]), "CPU recovery")
 for index, snapshot in enumerate(demo):
     network = snapshot["network"]
     require(network is not None and network["interface"] == "lo", "loopback selection")
