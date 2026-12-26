@@ -1,0 +1,55 @@
+name: GNOME
+
+on:
+  pull_request:
+    branches: [masters]
+    paths:
+      - .github/workflows/gnome.yml
+      - apps/gnome/**
+      - internal/client/**
+      - internal/protocol/**
+      - go.mod
+      - go.sum
+      - cmd/vps-client/**
+  push:
+    branches: [masters]
+    paths:
+      - .github/workflows/gnome.yml
+      - apps/gnome/**
+      - internal/client/**
+      - internal/protocol/**
+      - go.mod
+      - go.sum
+      - cmd/vps-client/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gnome:
+    name: gnome
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Build the native Linux client
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/vps-client ./cmd/vps-client
+      - name: Test the extension and build its RPM on Fedora
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$GITHUB_WORKSPACE/apps/gnome:/src/apps/gnome:ro" \
+            -v "$GITHUB_WORKSPACE/bin:/src/bin" -w /src docker.io/library/fedora:44 \
+            bash -ec 'dnf -y install rpm-build gjs glib2 nodejs tar gzip && bash apps/gnome/build-rpm.sh'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vps-monitoring-gnome-x86_64
+          path: bin/gnome-shell-extension-vps-monitoring-*.x86_64.rpm
+          if-no-files-found: error
+          retention-days: 7
