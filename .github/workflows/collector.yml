@@ -38,5 +38,5 @@ jobs:
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/vps-agent ./cmd/vps-agent
           ./bin/vps-agent -config configs/vps-agent.example.json -once
-      - name: Check graceful shutdown on SIGINT and SIGTERM
+      - name: Check shutdown signals and closed or blocked output pipes
         run: python3 .github/scripts/check_shutdown.py

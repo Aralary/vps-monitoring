@@ -8,18 +8,21 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/Aralary/vps-monitoring/internal/app/vps-agent"
 )
 
 func main() {
+	// A closed consumer must reach the normal write-error and cleanup path.
+	signal.Ignore(syscall.SIGPIPE)
+
 	cfg, err := vpsagent.ParseFlags(os.Args[1:], os.Stdout)
 	if errors.Is(err, flag.ErrHelp) {
 		return
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "vps-agent:", err)
-		os.Exit(2)
+		exitWithError(2, err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -29,7 +32,23 @@ func main() {
 	restore()
 	stop()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "vps-agent:", err)
-		os.Exit(1)
+		exitWithError(1, err)
 	}
+}
+
+func exitWithError(code int, err error) {
+	// stderr may share the blocked stdout pipe. Never start another write
+	// after the shutdown deadline, and bound diagnostics on other failures.
+	if !errors.Is(err, vpsagent.ErrShutdownTimeout) {
+		written := make(chan struct{})
+		go func() {
+			fmt.Fprintln(os.Stderr, "vps-agent:", err)
+			close(written)
+		}()
+		select {
+		case <-written:
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	os.Exit(code)
 }
