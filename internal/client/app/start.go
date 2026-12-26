@@ -49,6 +49,10 @@ func Start() {
 }
 
 func Run(ctx context.Context, args []string, out io.Writer) error {
+	return run(ctx, args, os.Stdin, out)
+}
+
+func run(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
 	o, err := cli.Parse(args, out)
 	if errors.Is(err, flag.ErrHelp) {
 		return nil
@@ -60,16 +64,17 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 		return generate(o.NewToken)
 	}
 	var file *os.File
-	if !o.Demo {
+	if !o.Demo && o.ConfigPath != "-" {
 		file, err = os.Open(o.ConfigPath)
 		if err != nil {
 			return config.ErrConfig
 		}
+		in = file
 	}
-	// Tie separate desktop requests to the same settings, even if a file is
-	// replaced while an older streaming process is still running.
+	// Both sources pass through the same bounded parser. Hash the original
+	// bytes so separate desktop requests can verify the same settings.
 	hash := sha256.New()
-	c, err := Open(io.TeeReader(file, hash), o.Demo)
+	c, err := Open(io.TeeReader(in, hash), o.Demo)
 	if file != nil {
 		file.Close()
 	}

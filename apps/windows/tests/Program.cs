@@ -34,6 +34,8 @@ if (args is ["-demo", var flag, var value])
     return;
 }
 
+StartupChecks.Run();
+
 static void Check(bool success, string reason)
 {
     if (!success) throw new InvalidOperationException(reason);
@@ -142,4 +144,19 @@ if (args is ["--client", var path])
 {
     await ProcessCheck(Path.GetFullPath(path), slow: false);
     Console.WriteLine("OK  vps-client -demo");
+    // Both operations must receive the exact same bytes, including non-ASCII text and EOF.
+    using var unused = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+        System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+    unused.Bind(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+    byte[] data = Encoding.UTF8.GetBytes($$$"""
+        {"servers":[{"id":"test","name":"Тест","url":"https://{{{unused.LocalEndPoint}}}","token":"{{{new string('a', 43)}}}"}]}
+        """);
+    var session = new Client("unused", Path.GetFullPath(path), data);
+    var revision = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data)[..16]);
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    var rows = await session.OnceAsync(timeout.Token);
+    var online = await session.OnlineAsync("test", timeout.Token);
+    Check(rows.Count == 1 && rows[0].Name == "Тест" && rows[0].Revision == revision &&
+        online.Revision == revision, "In-memory profile changed");
+    Console.WriteLine("OK  vps-client -config - with shared revision");
 }

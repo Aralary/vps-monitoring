@@ -103,6 +103,7 @@ internal sealed class Tray : IDisposable
         }
         menu.Items.Add(monitors);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Мои серверы", null, (_, _) => app.SwitchTo(null, useDefault: true));
         menu.Items.Add("Выбрать конфигурацию…", null, (_, _) => app.ChooseConfig());
         menu.Items.Add(new ToolStripMenuItem("Демонстрация", null, (_, _) => app.SwitchTo(null)) { Checked = app.IsDemo });
         menu.Items.Add("Обновить сейчас", null, (_, _) => app.Retry());

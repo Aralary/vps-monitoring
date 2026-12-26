@@ -7,6 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Client.cs" />
+    <Compile Include="../DesktopSession.cs" />
+    <Compile Include="../SshTunnel.cs" />
+    <Compile Include="../BundledClient.cs" />
     <Compile Include="../Monitoring.cs" />
     <Compile Include="../Preferences.cs" />
     <Compile Include="../Taskbar.cs" />

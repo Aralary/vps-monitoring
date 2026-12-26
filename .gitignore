@@ -13,6 +13,7 @@ agent.json
 !/configs/vps-agent.example.json
 !/configs/vps-agent.demo.json
 servers.json
+ssh.json
 accounts.json
 aliases.json
 credentials.json

@@ -1,15 +1,15 @@
 # VPS Monitoring для Windows 11
 
-Карточка WPF, нижняя панель и значок в трее показывают одни и те же замеры. Приложение запускает соседний `vps-client.exe` и читает JSON по одной строке на сервер. За соединение, проверку ответа и чтение приватного файла отвечает клиент Go. Сам интерфейс не открывает сетевых портов и не добавляет себя в автозагрузку.
+Карточка WPF, нижняя панель и значок в трее показывают одни и те же замеры. Для запуска достаточно одного `VpsMonitor.exe`. В него встроены среда .NET и клиент Go. При запуске приложение извлекает клиент в `%LOCALAPPDATA%\VpsMonitor\runtime` и проверяет его перед выполнением. Скрипты запуска и отдельная установка Go не требуются.
 
 ## Готовая версия для Windows x64
 
-В [задании Windows](../../.github/workflows/windows.yml) на GitHub Actions доступны два артефакта. Они хранятся 7 дней. В обоих вариантах среда .NET уже включена.
+В [задании Windows](../../.github/workflows/windows.yml) на GitHub Actions доступны два артефакта. Они хранятся 7 дней.
 
 - **VpsMonitor-Setup.exe** устанавливает приложение для текущего пользователя в `%LOCALAPPDATA%\Programs\VpsMonitor` и добавляет ярлык **VPS Monitoring** в меню «Пуск». Удалить программу можно через раздел «Установленные приложения» Windows.
-- **vps-monitoring-windows-x64** — переносимый архив. Распакуйте оба файла в одну папку и запустите `VpsMonitor.exe`.
+- **vps-monitoring-windows-x64** — переносимый архив. Распакуйте `VpsMonitor.exe` в удобную папку и откройте его двойным щелчком.
 
-Сборки не подписаны. Перед обновлением закройте приложение через **Выход** в трее. Приватная конфигурация в поставку не входит.
+Сборки не подписаны. Перед обновлением закройте приложение через **Выход** в трее. Приватная конфигурация в поставку не входит. При первом запуске без [профиля](#подключение) откроется демонстрация.
 
 ## Сборка из исходников
 
@@ -19,11 +19,10 @@
 dotnet publish apps/windows/VpsMonitor.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:DebugType=None -p:DebugSymbols=false -o bin/windows
-go build -trimpath -o bin/windows/vps-client.exe ./cmd/vps-client
 .\bin\windows\VpsMonitor.exe -demo
 ```
 
-Для переносимой версии достаточно двух файлов из `bin/windows`. Если нужен установщик и [Inno Setup 6](https://jrsoftware.org/ishelp/topic_compilercmdline.htm) уже установлен, после публикации выполните ещё одну команду.
+Проект [VpsMonitor.csproj](VpsMonitor.csproj) сам вызывает `go build` и встраивает клиент в приложение для `win-x64`. Для переноса скопируйте только `bin/windows/VpsMonitor.exe`. Если нужен установщик и [Inno Setup 6](https://jrsoftware.org/ishelp/topic_compilercmdline.htm) уже установлен, после публикации выполните ещё одну команду.
 
 ```powershell
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" .\apps\windows\installer.iss
@@ -33,15 +32,29 @@ go build -trimpath -o bin/windows/vps-client.exe ./cmd/vps-client
 
 ## Подключение
 
-Запуск без аргументов тоже открывает демонстрацию. В этом режиме `Fin-VPS` и `Neth-VPS` показывают вымышленные данные. На панели и в карточке есть пометка о демонстрации.
-
-Для своих серверов нажмите **Выбрать конфигурацию…** и укажите приватный JSON клиента за пределами репозитория. Приложение может также принять путь при запуске.
+При запуске без аргументов приложение ищет [профиль клиента](../../docs/client.md#как-подключить-vps) в `%LOCALAPPDATA%\VpsMonitor\private\servers.json`. Подготовьте его один раз в закрытой папке текущего пользователя. Если файла нет, приложение показывает вымышленные данные с пометкой **Демо**. Для явного выбора режима выполните одну из команд в папке с EXE.
 
 ```powershell
-.\bin\windows\VpsMonitor.exe -config "$env:LOCALAPPDATA\VpsMonitor\client.local.json"
+.\VpsMonitor.exe -demo
+.\VpsMonitor.exe -config "$env:LOCALAPPDATA\VpsMonitor\private\other.json"
 ```
 
-В этом примере файл должен существовать заранее. В аргументах передаётся только путь к конфигурации. Интерфейс не копирует её и не сохраняет путь для следующего запуска.
+Другой существующий JSON можно открыть через **Выбрать конфигурацию…**. Приложение не сохраняет выбранный путь для следующего запуска. Пункт **Мои серверы** заново открывает автоматический профиль и позволяет вернуться из демо.
+
+### Подключение через SSH
+
+Для автоматического запуска туннелей положите необязательный файл `ssh.json` рядом с `servers.json` в папке `private`. Он применяется только при автоматическом выборе профиля. При явном `-config` приложение не запускает туннели из `ssh.json`.
+
+Для каждой VPS в `servers.json` укажите исходный HTTPS-адрес агента с числовым IPv4-адресом, отдельный токен и [поле `certificate_der`](../../docs/client.md#как-подключить-vps). В `ssh.json` сопоставьте каждому `id` имя подключения из конфигурации Windows OpenSSH. Ниже вымышленный пример для двух VPS. Нужны обе записи.
+
+```json
+{
+  "alpha": "demo-west",
+  "beta": "demo-east"
+}
+```
+
+Для этого режима нужен клиент Windows OpenSSH. Заранее проверьте ключи хостов и настройте вход по ключу без интерактивного запроса. Используйте доверенные SSH-профили без дополнительных пробросов портов. При запуске приложение передаёт локальные порты встроенному клиенту в памяти. Вручную заполнять `local_forward_port` в автоматическом профиле не нужно. Если туннель оборвётся, приложение повторит подключение. При смене профиля или выходе через меню трея туннели закроются.
 
 ## Метрики на панели задач Windows 11
 
@@ -76,6 +89,19 @@ go build -trimpath -o bin/windows/vps-client.exe ./cmd/vps-client
 
 ## Проверки
 
+### Проверка готового EXE без окна
+
+В PowerShell из папки с `VpsMonitor.exe` выполните команду для нужного режима. Первая проверяет встроенный клиент на демонстрационных данных. Вторая требует реальный автоматический профиль и проверяет доступ ко всем его VPS, включая туннели из `ssh.json`, если файл задан.
+
+```powershell
+(Start-Process -FilePath .\VpsMonitor.exe -ArgumentList '-check','-demo' -WindowStyle Hidden -Wait -PassThru).ExitCode
+(Start-Process -FilePath .\VpsMonitor.exe -ArgumentList '-check' -WindowStyle Hidden -Wait -PassThru).ExitCode
+```
+
+Код `0` означает, что приложение получило метрики всех серверов выбранного режима. Проверка `-check` без профиля завершится с ошибкой.
+
+### Проверка исходников
+
 Автономные проверки запускают имитатор в отдельном процессе. Они проверяют чтение потока, отмену, единицы измерения, пропуски на графиках, дополнительные метрики и отдельный запрос списка. Окна не открываются.
 
 ```powershell
@@ -86,7 +112,7 @@ dotnet run --project apps/windows/tests/Checks.csproj -c Release
 После сборки клиента можно дополнительно проверить обмен с его демонстрационным режимом без обращения к VPS.
 
 ```powershell
-dotnet run --project apps/windows/tests/Checks.csproj -c Release -- --client (Resolve-Path .\bin\windows\vps-client.exe).Path
+dotnet run --project apps/windows/tests/Checks.csproj -c Release -- --client (Resolve-Path .\apps\windows\obj\vps-client.exe).Path
 ```
 
 ### Проверки в сеансе Windows
